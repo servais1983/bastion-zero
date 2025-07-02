@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site bloqué - Bastion Zero</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .blocked-container {
+            max-width: 600px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .warning-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        h1 {
+            font-size: 32px;
+            margin-bottom: 16px;
+            font-weight: 700;
+        }
+        
+        .subtitle {
+            font-size: 18px;
+            margin-bottom: 30px;
+            opacity: 0.9;
+        }
+        
+        .threat-details {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 30px 0;
+            text-align: left;
+        }
+        
+        .threat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .threat-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .label {
+            font-weight: 600;
+            opacity: 0.8;
+        }
+        
+        .value {
+            font-weight: 500;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: white;
+            color: #dc2626;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 255, 255, 0.3);
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.8);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, 1);
+        }
+        
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .logo img {
+            width: 40px;
+            height: 40px;
+        }
+        
+        .logo-text {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        @media (max-width: 600px) {
+            .blocked-container {
+                padding: 30px 20px;
+            }
+            
+            h1 {
+                font-size: 24px;
+            }
+            
+            .subtitle {
+                font-size: 16px;
+            }
+            
+            .actions {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="blocked-container">
+        <div class="logo">
+            <img src="icons/icon48.png" alt="Bastion Zero">
+            <div class="logo-text">Bastion Zero</div>
+        </div>
+        
+        <div class="warning-icon">🛡️</div>
+        
+        <h1>Site bloqué pour votre sécurité</h1>
+        <p class="subtitle">Ce site a été identifié comme potentiellement dangereux par notre système de protection communautaire.</p>
+        
+        <div class="threat-details" id="threatDetails">
+            <div class="threat-item">
+                <span class="label">URL bloquée:</span>
+                <span class="value" id="blockedUrl">-</span>
+            </div>
+            <div class="threat-item">
+                <span class="label">Type de menace:</span>
+                <span class="value" id="threatType">-</span>
+            </div>
+            <div class="threat-item">
+                <span class="label">Niveau de risque:</span>
+                <span class="value" id="threatLevel">-</span>
+            </div>
+            <div class="threat-item">
+                <span class="label">Confiance:</span>
+                <span class="value" id="confidence">-</span>
+            </div>
+            <div class="threat-item">
+                <span class="label">Détecté le:</span>
+                <span class="value" id="detectionTime">-</span>
+            </div>
+        </div>
+        
+        <div class="actions">
+            <button class="btn btn-primary" onclick="goBack()">
+                <span>←</span>
+                <span>Retour sécurisé</span>
+            </button>
+            
+            <button class="btn btn-secondary" onclick="reportFalsePositive()">
+                <span>⚠️</span>
+                <span>Signaler erreur</span>
+            </button>
+            
+            <button class="btn btn-danger" onclick="proceedAnyway()" id="proceedBtn" style="display: none;">
+                <span>⚡</span>
+                <span>Continuer quand même</span>
+            </button>
+        </div>
+        
+        <div class="footer">
+            <p>Protégé par Bastion Zero - Système immunitaire numérique collaboratif</p>
+            <p>Cette protection est fournie gratuitement par la communauté pour votre sécurité.</p>
+        </div>
+    </div>
+
+    <script>
+        class BlockedPage {
+            constructor() {
+                this.originalUrl = '';
+                this.threatData = {};
+                this.initializePage();
+            }
+            
+            initializePage() {
+                try {
+                    // Extraire les paramètres de l'URL
+                    const urlParams = new URLSearchParams(window.location.search);
+                    this.originalUrl = urlParams.get('url') || '';
+                    
+                    const threatParam = urlParams.get('threat');
+                    if (threatParam) {
+                        this.threatData = JSON.parse(decodeURIComponent(threatParam));
+                    }
+                    
+                    this.updateThreatDetails();
+                    this.setupAdvancedOptions();
+                    
+                } catch (error) {
+                    console.error('Erreur initialisation page bloquée:', error);
+                    this.showGenericThreat();
+                }
+            }
+            
+            updateThreatDetails() {
+                document.getElementById('blockedUrl').textContent = this.originalUrl || 'URL inconnue';
+                
+                if (this.threatData.threat_types && this.threatData.threat_types.length > 0) {
+                    document.getElementById('threatType').textContent = this.threatData.threat_types.join(', ');
+                } else {
+                    document.getElementById('threatType').textContent = 'Menace générique';
+                }
+                
+                document.getElementById('threatLevel').textContent = this.threatData.threat_level || 'ÉLEVÉ';
+                
+                if (this.threatData.confidence) {
+                    document.getElementById('confidence').textContent = 
+                        Math.round(this.threatData.confidence * 100) + '%';
+                } else {
+                    document.getElementById('confidence').textContent = 'Élevée';
+                }
+                
+                document.getElementById('detectionTime').textContent = 
+                    new Date().toLocaleString('fr-FR');
+            }
+            
+            setupAdvancedOptions() {
+                // Afficher le bouton "Continuer quand même" après 10 secondes
+                setTimeout(() => {
+                    document.getElementById('proceedBtn').style.display = 'inline-flex';
+                }, 10000);
+            }
+            
+            showGenericThreat() {
+                document.getElementById('threatType').textContent = 'Site potentiellement dangereux';
+                document.getElementById('threatLevel').textContent = 'ÉLEVÉ';
+                document.getElementById('confidence').textContent = 'Élevée';
+                document.getElementById('detectionTime').textContent = 
+                    new Date().toLocaleString('fr-FR');
+            }
+        }
+        
+        function goBack() {
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                // Rediriger vers une page sûre
+                window.location.href = 'https://www.google.com';
+            }
+        }
+        
+        function reportFalsePositive() {
+            // Ouvrir le formulaire de signalement de faux positif
+            const reportUrl = chrome.runtime.getURL('popup.html') + '?action=report_false_positive';
+            chrome.tabs.create({ url: reportUrl });
+        }
+        
+        function proceedAnyway() {
+            const confirmed = confirm(
+                'ATTENTION: Vous êtes sur le point de visiter un site potentiellement dangereux.\n\n' +
+                'Ce site pourrait:\n' +
+                '• Voler vos informations personnelles\n' +
+                '• Installer des logiciels malveillants\n' +
+                '• Compromettre votre sécurité\n\n' +
+                'Êtes-vous sûr de vouloir continuer?'
+            );
+            
+            if (confirmed) {
+                // Enregistrer le choix de l'utilisateur
+                chrome.runtime.sendMessage({
+                    type: 'USER_PROCEEDED_ANYWAY',
+                    url: new URLSearchParams(window.location.search).get('url')
+                });
+                
+                // Rediriger vers l'URL originale
+                const originalUrl = new URLSearchParams(window.location.search).get('url');
+                if (originalUrl) {
+                    window.location.href = originalUrl;
+                }
+            }
+        }
+        
+        // Initialiser la page
+        document.addEventListener('DOMContentLoaded', () => {
+            new BlockedPage();
+        });
+        
+        // Empêcher le retour en arrière accidentel
+        window.addEventListener('beforeunload', (e) => {
+            e.preventDefault();
+            e.returnValue = '';
+        });
+    </script>
+</body>
+</html>
+

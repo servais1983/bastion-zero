@@ -1,0 +1,88 @@
+{
+  "manifest_version": 3,
+  "name": "Bastion Zero - Protection Cybersécurité",
+  "version": "1.0.0",
+  "description": "Extension de protection contre les cybermenaces - Système immunitaire numérique collaboratif",
+  
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab",
+    "webNavigation",
+    "webRequest",
+    "notifications",
+    "alarms",
+    "scripting"
+  ],
+  
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Bastion Zero - État de Protection",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  
+  "web_accessible_resources": [
+    {
+      "resources": ["injected.js", "styles.css"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://api.bastionzero.org wss://api.bastionzero.org;"
+  },
+  
+  "options_page": "options.html",
+  
+  "commands": {
+    "toggle_protection": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+B",
+        "mac": "Command+Shift+B"
+      },
+      "description": "Activer/Désactiver la protection Bastion Zero"
+    },
+    "report_threat": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+R",
+        "mac": "Command+Shift+R"
+      },
+      "description": "Signaler la page actuelle comme menace"
+    }
+  },
+  
+  "externally_connectable": {
+    "matches": ["https://bastionzero.org/*", "https://api.bastionzero.org/*"]
+  }
+}
+

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bastion Zero - Protection</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="popup-container">
+        <!-- En-tête -->
+        <header class="popup-header">
+            <div class="logo-section">
+                <img src="icons/icon32.png" alt="Bastion Zero" class="logo">
+                <div class="title-section">
+                    <h1>Bastion Zero</h1>
+                    <span class="version">v1.0.0</span>
+                </div>
+            </div>
+            <div class="status-indicator" id="statusIndicator">
+                <div class="status-dot" id="statusDot"></div>
+            </div>
+        </header>
+
+        <!-- État de protection principal -->
+        <section class="protection-status" id="protectionStatus">
+            <div class="status-card">
+                <div class="status-icon" id="statusIcon">🛡️</div>
+                <div class="status-info">
+                    <h2 id="statusTitle">Vérification en cours...</h2>
+                    <p id="statusDescription">Analyse de la page actuelle</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Détails de la menace (si applicable) -->
+        <section class="threat-details" id="threatDetails" style="display: none;">
+            <div class="threat-card">
+                <h3>Détails de la menace</h3>
+                <div class="threat-info">
+                    <div class="threat-item">
+                        <span class="label">Type:</span>
+                        <span class="value" id="threatType">-</span>
+                    </div>
+                    <div class="threat-item">
+                        <span class="label">Niveau:</span>
+                        <span class="value" id="threatLevel">-</span>
+                    </div>
+                    <div class="threat-item">
+                        <span class="label">Confiance:</span>
+                        <span class="value" id="threatConfidence">-</span>
+                    </div>
+                    <div class="threat-item">
+                        <span class="label">Dernière vérification:</span>
+                        <span class="value" id="lastChecked">-</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Actions rapides -->
+        <section class="quick-actions">
+            <div class="action-buttons">
+                <button class="btn btn-report" id="reportThreatBtn">
+                    <span class="btn-icon">⚠️</span>
+                    <span class="btn-text">Signaler cette page</span>
+                </button>
+                
+                <button class="btn btn-refresh" id="refreshCheckBtn">
+                    <span class="btn-icon">🔄</span>
+                    <span class="btn-text">Revérifier</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Statistiques communautaires -->
+        <section class="community-stats">
+            <h3>Impact communautaire</h3>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-number" id="threatsBlocked">-</div>
+                    <div class="stat-label">Menaces bloquées</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="usersProtected">-</div>
+                    <div class="stat-label">Utilisateurs protégés</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="reportsSubmitted">-</div>
+                    <div class="stat-label">Signalements soumis</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contrôles de protection -->
+        <section class="protection-controls">
+            <div class="control-item">
+                <label class="toggle-label">
+                    <input type="checkbox" id="protectionToggle" checked>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-text">Protection active</span>
+                </label>
+            </div>
+            
+            <div class="control-item">
+                <label class="toggle-label">
+                    <input type="checkbox" id="autoBlockToggle" checked>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-text">Blocage automatique</span>
+                </label>
+            </div>
+            
+            <div class="control-item">
+                <label class="toggle-label">
+                    <input type="checkbox" id="notificationsToggle" checked>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-text">Notifications</span>
+                </label>
+            </div>
+        </section>
+
+        <!-- Liens rapides -->
+        <footer class="popup-footer">
+            <div class="footer-links">
+                <a href="#" id="dashboardLink" class="footer-link">
+                    <span class="link-icon">📊</span>
+                    <span class="link-text">Tableau de bord</span>
+                </a>
+                
+                <a href="#" id="settingsLink" class="footer-link">
+                    <span class="link-icon">⚙️</span>
+                    <span class="link-text">Paramètres</span>
+                </a>
+                
+                <a href="#" id="helpLink" class="footer-link">
+                    <span class="link-icon">❓</span>
+                    <span class="link-text">Aide</span>
+                </a>
+            </div>
+        </footer>
+
+        <!-- Modal de signalement -->
+        <div class="modal" id="reportModal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Signaler une menace</h3>
+                    <button class="modal-close" id="modalClose">&times;</button>
+                </div>
+                
+                <div class="modal-body">
+                    <form id="reportForm">
+                        <div class="form-group">
+                            <label for="threatTypeSelect">Type de menace:</label>
+                            <select id="threatTypeSelect" required>
+                                <option value="">Sélectionner...</option>
+                                <option value="phishing">Phishing / Hameçonnage</option>
+                                <option value="malware">Malware / Logiciel malveillant</option>
+                                <option value="scam">Arnaque / Escroquerie</option>
+                                <option value="disinformation">Désinformation</option>
+                                <option value="other">Autre</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="threatDescription">Description (optionnel):</label>
+                            <textarea id="threatDescription" rows="3" 
+                                placeholder="Décrivez ce qui vous semble suspect sur cette page..."></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="includeScreenshot">
+                                <span class="checkmark"></span>
+                                <span class="checkbox-text">Inclure une capture d'écran</span>
+                            </label>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-secondary" id="cancelReport">Annuler</button>
+                            <button type="submit" class="btn btn-primary">Envoyer le signalement</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicateur de chargement -->
+        <div class="loading-overlay" id="loadingOverlay" style="display: none;">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Traitement en cours...</div>
+        </div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>
+
