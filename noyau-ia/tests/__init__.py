@@ -1,1 +1,0 @@
-# Package de tests pour Bastion Zero Noyau IA 
