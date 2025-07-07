@@ -1,0 +1,122 @@
+# k8s/maintenance.yml
+# Jobs de maintenance et monitoring pour Bastion Zero
+
+# --- Job de sauvegarde de la base de données ---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bastionzero-backup
+  namespace: bastionzero
+spec:
+  schedule: "0 2 * * *" # Tous les jours à 2h du matin
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: backup
+            image: postgres:15-alpine
+            command:
+            - /bin/sh
+            - -c
+            - |
+              pg_dump -h bastionzero-db -U bastionzero -d bastionzero > /backup/backup-$(date +%Y%m%d-%H%M%S).sql
+            env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bastionzero-secrets
+                  key: DATABASE_URL
+            volumeMounts:
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: backup-pvc
+          restartPolicy: OnFailure
+
+# --- PVC pour les sauvegardes ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-pvc
+  namespace: bastionzero
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 50Gi
+
+# --- Job de nettoyage des logs ---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bastionzero-log-cleanup
+  namespace: bastionzero
+spec:
+  schedule: "0 3 * * 0" # Tous les dimanches à 3h du matin
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: cleanup
+            image: busybox:latest
+            command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Nettoyage des logs anciens..."
+              # Logique de nettoyage à implémenter selon les besoins
+          restartPolicy: OnFailure
+
+# --- Job de mise à jour des modèles ML ---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bastionzero-model-update
+  namespace: bastionzero
+spec:
+  schedule: "0 4 * * 0" # Tous les dimanches à 4h du matin
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: model-update
+            image: bastionzero-ia:latest
+            command:
+            - python
+            - /app/run_training_pipeline.py
+            env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: bastionzero-secrets
+                  key: DATABASE_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: bastionzero-secrets
+                  key: REDIS_URL
+          restartPolicy: OnFailure
+
+# --- ServiceMonitor pour Prometheus (si Prometheus est installé) ---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: bastionzero-monitor
+  namespace: bastionzero
+spec:
+  selector:
+    matchLabels:
+      app: bastionzero-api
+  endpoints:
+  - port: 8000
+    path: /metrics
+    interval: 30s 

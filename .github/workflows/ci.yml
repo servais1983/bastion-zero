@@ -1,0 +1,135 @@
+name: Bastion Zero - CI Pipeline
+
+# Déclenche le workflow à chaque push sur la branche principale
+# ou sur une pull request vers la branche principale
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  # On définit une tâche nommée "test-backend"
+  test-backend:
+    # Le type de machine sur lequel le test va tourner
+    runs-on: ubuntu-latest
+
+    steps:
+      # Étape 1: Récupère le code de notre dépôt
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Étape 2: Met en place l'environnement Python
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      # Étape 3: Cache les dépendances pour accélérer les builds
+      - name: Cache pip dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      # Étape 4: Installe les dépendances
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r noyau-ia/requirements.txt
+          pip install pytest pytest-asyncio pytest-cov
+      
+      # Étape 5: Lance les tests avec pytest
+      - name: Run tests with pytest
+        run: |
+          cd noyau-ia
+          pytest tests/ -v --cov=. --cov-report=xml
+      
+      # Étape 6: Upload les résultats de couverture
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./noyau-ia/coverage.xml
+          flags: backend
+          name: backend-coverage
+
+  # Tâche pour tester l'extension Chrome
+  test-extension:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install dependencies
+        run: |
+          cd client-sentinelle
+          npm install
+
+      - name: Run extension tests
+        run: |
+          cd client-sentinelle
+          npm test
+
+  # Tâche pour vérifier la qualité du code
+  code-quality:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install linting tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 black isort mypy
+
+      - name: Run code formatting check
+        run: |
+          cd noyau-ia
+          black --check .
+          isort --check-only .
+
+      - name: Run linting
+        run: |
+          cd noyau-ia
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+      - name: Run type checking
+        run: |
+          cd noyau-ia
+          mypy . --ignore-missing-imports
+
+  # Tâche pour tester avec Docker
+  test-docker:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: |
+          cd noyau-ia
+          docker build -t bastion-zero-api .
+
+      - name: Test Docker container
+        run: |
+          cd noyau-ia
+          docker run --rm bastion-zero-api python -c "import main; print('Docker build successful')" 

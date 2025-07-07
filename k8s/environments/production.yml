@@ -1,0 +1,77 @@
+# k8s/environments/production.yml
+# Configuration pour l'environnement de production
+
+# Configuration globale
+global:
+  environment: production
+  domain: api.bastionzero.com
+  replicas:
+    api: 5
+    database: 1
+    cache: 2
+
+# Configuration de l'API
+api:
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  
+  autoscaling:
+    minReplicas: 5
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 60
+    targetMemoryUtilizationPercentage: 70
+
+# Configuration de la base de données
+database:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+  
+  persistence:
+    size: 100Gi
+    storageClass: "ssd"
+
+# Configuration du cache
+cache:
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+# Configuration de la sécurité
+security:
+  networkPolicy:
+    enabled: true
+  podSecurityPolicy:
+    enabled: true
+
+# Configuration du monitoring
+monitoring:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+
+# Configuration des sauvegardes
+backup:
+  schedule: "0 1 * * *"  # 1h du matin
+  retention: 90  # 90 jours
+  storage:
+    size: 200Gi
+
+# Configuration des logs
+logging:
+  level: INFO
+  retention: 90d 

@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  # Service de la base de données PostgreSQL
+  db:
+    image: postgres:15
+    container_name: bastionzero-db
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=bastionzero
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    networks:
+      - bastionzero-net
+    restart: unless-stopped
+    ports:
+      - "5432:5432"  # Port exposé pour debug/administration
+
+  # Service du cache Redis
+  cache:
+    image: redis:7-alpine
+    container_name: bastionzero-cache
+    networks:
+      - bastionzero-net
+    restart: unless-stopped
+    ports:
+      - "6379:6379"  # Port exposé pour debug/administration
+
+  # Service de notre API Noyau IA
+  api:
+    container_name: bastionzero-api
+    # On construit l'image à partir du Dockerfile dans le dossier courant
+    build: .
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@db/bastionzero
+      - REDIS_URL=redis://cache:6379
+      - PYTHONPATH=/app
+    networks:
+      - bastionzero-net
+    # L'API dépend de la DB et du cache pour démarrer
+    depends_on:
+      - db
+      - cache
+    restart: unless-stopped
+    volumes:
+      - .:/app  # Montage du code source pour le reload en développement
+
+  # Service de supervision Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: bastionzero-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alerts.yml:/etc/prometheus/alerts.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    networks:
+      - bastionzero-net
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Service de visualisation Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: bastionzero-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=bastionzero2024
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - bastionzero-net
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+# On définit notre réseau pour que les conteneurs puissent communiquer
+networks:
+  bastionzero-net:
+    driver: bridge
+
+# On définit un volume pour que les données de la DB soient persistantes
+volumes:
+  postgres_data:
+  prometheus_data:
+  grafana_data: 

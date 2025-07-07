@@ -3,7 +3,7 @@
 
 class BastionZeroBackground {
   constructor() {
-    this.apiBaseUrl = 'https://api.bastionzero.org/api/v1';
+    this.apiBaseUrl = 'http://localhost:8000/api/v1';
     this.isEnabled = true;
     this.threatCache = new Map();
     this.pendingChecks = new Map();
@@ -128,13 +128,14 @@ class BastionZeroBackground {
     }
   }
 
-  async queryThreatAPI(url) {
+  async queryThreatAPI(url, pageAnalysis) {
     const requestData = {
       url: url,
       context: {
         timestamp: new Date().toISOString(),
         user_agent_hash: await this.hashString(navigator.userAgent),
-        client_version: chrome.runtime.getManifest().version
+        client_version: chrome.runtime.getManifest().version,
+        local_analysis: pageAnalysis || {}
       }
     };
 
@@ -459,6 +460,10 @@ class BastionZeroBackground {
       case 'REPORT_THREAT':
         this.reportThreat(message.url, message.evidence).then(sendResponse);
         break;
+      case 'REPORT_FALSE_POSITIVE':
+        // On appelle une fonction dédiée pour plus de clarté
+        this.handleFalsePositiveReport(message.url).then(sendResponse);
+        break;
       case 'GET_SETTINGS':
         chrome.storage.sync.get().then(sendResponse);
         break;
@@ -488,6 +493,16 @@ class BastionZeroBackground {
     } catch (error) {
       return { status: 'error', error: error.message };
     }
+  }
+
+  async handleFalsePositiveReport(url) {
+    console.log(`Contestation reçue pour l'URL : ${url}`);
+    // On utilise la même fonction de signalement, mais avec des données spécifiques
+    const evidenceData = {
+        type: 'false_positive_report', // Type de rapport spécifique !
+        description: 'Contestation de blocage par l\'utilisateur.',
+    };
+    return this.reportThreat(url, evidenceData);
   }
 }
 

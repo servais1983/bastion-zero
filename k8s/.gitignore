@@ -1,0 +1,78 @@
+# k8s/.gitignore
+# Fichiers à ignorer dans le dossier Kubernetes
+
+# Secrets et fichiers sensibles
+secrets.yml
+secrets-*.yml
+*-secrets.yml
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+
+# Fichiers de configuration personnalisés
+config-local.yml
+config-*.yml
+*-local.yml
+
+# Logs et fichiers temporaires
+*.log
+*.tmp
+*.temp
+logs/
+temp/
+
+# Fichiers de cache
+.cache/
+*.cache
+
+# Fichiers de sauvegarde
+*.bak
+*.backup
+*.old
+
+# Fichiers de test avec des données sensibles
+test-secrets.yml
+test-*.yml
+
+# Fichiers d'environnement
+.env
+.env.local
+.env.production
+.env.staging
+
+# Fichiers de certificats
+certificates/
+certs/
+ssl/
+
+# Fichiers de clés privées
+private-keys/
+keys/
+
+# Fichiers de configuration de cluster
+kubeconfig
+*.kubeconfig
+
+# Fichiers de déploiement temporaires
+deploy-*.yml
+temp-*.yml
+
+# Fichiers de monitoring avec des données sensibles
+monitoring-secrets.yml
+grafana-secrets.yml
+prometheus-secrets.yml
+
+# Fichiers de base de données
+*.sql
+*.dump
+backups/
+
+# Fichiers de logs de déploiement
+deploy.log
+deployment-*.log
+
+# Fichiers de test avec des données réelles
+test-data/
+sample-data/ 

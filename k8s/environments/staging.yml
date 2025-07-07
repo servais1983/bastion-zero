@@ -1,0 +1,77 @@
+# k8s/environments/staging.yml
+# Configuration pour l'environnement de staging
+
+# Configuration globale
+global:
+  environment: staging
+  domain: staging-api.bastionzero.com
+  replicas:
+    api: 2
+    database: 1
+    cache: 1
+
+# Configuration de l'API
+api:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+# Configuration de la base de données
+database:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  
+  persistence:
+    size: 20Gi
+    storageClass: "standard"
+
+# Configuration du cache
+cache:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 200m
+      memory: 512Mi
+
+# Configuration de la sécurité
+security:
+  networkPolicy:
+    enabled: true
+  podSecurityPolicy:
+    enabled: false
+
+# Configuration du monitoring
+monitoring:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: false
+
+# Configuration des sauvegardes
+backup:
+  schedule: "0 3 * * *"  # 3h du matin
+  retention: 30  # 30 jours
+  storage:
+    size: 50Gi
+
+# Configuration des logs
+logging:
+  level: DEBUG
+  retention: 30d 

@@ -257,19 +257,34 @@ class BastionZeroPopup {
 
     async loadCommunityStats() {
         try {
-            // Simuler des statistiques (à remplacer par de vraies données API)
-            const stats = {
-                threatsBlocked: '2.4M',
-                usersProtected: '847K',
-                reportsSubmitted: '156'
-            };
-            
-            document.getElementById('threatsBlocked').textContent = stats.threatsBlocked;
-            document.getElementById('usersProtected').textContent = stats.usersProtected;
-            document.getElementById('reportsSubmitted').textContent = stats.reportsSubmitted;
-            
+            // ✨ NOUVELLE LOGIQUE : Appel à l'API réelle ✨
+            const response = await fetch('http://localhost:8000/api/v1/stats');
+            if (!response.ok) throw new Error('Réponse du serveur non OK');
+
+            const result = await response.json();
+            const stats = result.data.community_metrics;
+
+            // Mettre à jour l'interface utilisateur avec les vraies données
+            document.getElementById('threatsBlocked').textContent = this.formatNumber(stats.threats_blocked_24h || 0);
+            document.getElementById('usersProtected').textContent = this.formatNumber(stats.users_protected_total || 0);
+            document.getElementById('reportsSubmitted').textContent = this.formatNumber(stats.reports_submitted_total || 0);
+
         } catch (error) {
-            console.error('Erreur chargement statistiques:', error);
+            console.error('Erreur lors du chargement des statistiques:', error);
+            // En cas d'erreur, on affiche des données par défaut
+            document.getElementById('threatsBlocked').textContent = '-';
+            document.getElementById('usersProtected').textContent = '-';
+            document.getElementById('reportsSubmitted').textContent = '-';
+        }
+    }
+
+    formatNumber(num) {
+        if (num >= 1000000) {
+            return (num / 1000000).toFixed(1) + 'M';
+        } else if (num >= 1000) {
+            return (num / 1000).toFixed(1) + 'K';
+        } else {
+            return num.toString();
         }
     }
 

@@ -75,6 +75,19 @@ bastion-zero/
 │   ├── 📄 start.py                       # Script de démarrage
 │   ├── 📄 requirements.txt               # Dépendances Python
 │   └── 📄 README.md                      # Documentation API
+├── 📁 k8s/                               # Déploiement Kubernetes
+│   ├── 📄 deployment.yml                 # Manifestes principaux
+│   ├── 📄 namespace.yml                  # Namespace et sécurité
+│   ├── 📄 maintenance.yml                # Jobs de maintenance
+│   ├── 📄 values.yaml                    # Configuration Helm
+│   ├── 📄 deploy.sh                      # Script de déploiement
+│   ├── 📄 test-deployment.sh             # Tests de validation
+│   ├── 📄 README.md                      # Documentation K8s
+│   └── 📁 environments/                  # Configurations par environnement
+│       ├── 📄 production.yml             # Configuration production
+│       └── 📄 staging.yml                # Configuration staging
+├── 📄 docker-compose.yml                 # Déploiement local
+├── 📄 Dockerfile                         # Image Docker
 └── 📁 gouvernance/                       # Documents de gouvernance
     ├── 📄 charte-ethique-gouvernance.md  # Constitution du projet
     └── 📄 politique-confidentialite.md   # Politique de confidentialité
@@ -86,6 +99,8 @@ bastion-zero/
 - **Python 3.11+** pour le noyau IA
 - **Chrome/Chromium** pour l'extension client
 - **Git** pour le clonage du repository
+- **Docker & Docker Compose** pour le déploiement conteneurisé
+- **Kubernetes** pour le déploiement en production
 
 ### 1. Clonage du Projet
 ```bash
@@ -93,23 +108,60 @@ git clone https://github.com/bastionzero/bastion-zero.git
 cd bastion-zero
 ```
 
-### 2. Installation du Noyau IA
+### 2. Développement Local (Docker Compose)
 ```bash
-cd noyau-ia
-pip install -r requirements.txt
-python start.py
+# Démarrage rapide avec Docker Compose
+docker-compose up --build
+
+# L'API sera accessible sur http://localhost:8000
+# L'extension peut être installée depuis client-sentinelle/
 ```
 
-### 3. Installation de l'Extension Chrome
+### 3. Développement Local (Installation Directe)
+
+#### Sur Windows (PowerShell)
+```powershell
+# Installation des dépendances
+cd noyau-ia
+pip install -r requirements.txt
+
+# Démarrage de l'API FastAPI
+python main.py
+```
+
+#### Sur Linux/macOS
+```bash
+# Installation des dépendances
+cd noyau-ia
+pip install -r requirements.txt
+
+# Démarrage de l'API FastAPI
+python main.py
+
+# Alternative avec Uvicorn directement
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 4. Installation de l'Extension Chrome
 1. Ouvrez Chrome et allez dans `chrome://extensions/`
 2. Activez le "Mode développeur"
 3. Cliquez sur "Charger l'extension non empaquetée"
 4. Sélectionnez le dossier `client-sentinelle`
 
-### 4. Vérification du Fonctionnement
+### 5. Déploiement en Production (Kubernetes)
+```bash
+# Voir la documentation complète dans k8s/README.md
+cd k8s
+./deploy.sh  # Déploiement automatisé
+./test-deployment.sh  # Tests de validation
+```
+
+### 6. Vérification du Fonctionnement
 - L'API devrait être accessible sur `http://localhost:8000`
 - L'extension devrait apparaître dans la barre d'outils Chrome
-- Visitez `http://localhost:8000/docs` pour la documentation API
+- Visitez `http://localhost:8000/docs` pour la documentation API interactive
+- Testez l'endpoint de santé : `http://localhost:8000/health`
+- Consultez les métriques : `http://localhost:8000/metrics`
 
 ## 🔧 Configuration
 
@@ -131,6 +183,50 @@ export SAFEBROWSING_API_KEY=your_key_here
 ### Configuration de l'Extension
 L'extension se configure automatiquement pour communiquer avec l'API locale. Pour un déploiement en production, modifiez l'URL de l'API dans `background.js`.
 
+## 🛠️ Dépannage
+
+### Problèmes Courants sur Windows
+
+#### Erreur "Module not found"
+```powershell
+# Assurez-vous d'être dans le bon dossier
+cd noyau-ia
+pip install -r requirements.txt
+python main.py
+```
+
+#### Erreur de syntaxe PowerShell avec `&&`
+PowerShell n'utilise pas `&&` comme séparateur. Utilisez `;` ou exécutez les commandes séparément :
+```powershell
+# ❌ Incorrect
+cd noyau-ia && python main.py
+
+# ✅ Correct
+cd noyau-ia; python main.py
+# ou
+cd noyau-ia
+python main.py
+```
+
+#### Port déjà utilisé
+Si le port 8000 est occupé, changez le port dans `main.py` ou utilisez :
+```powershell
+# Vérifier les processus sur le port 8000
+netstat -ano | findstr :8000
+
+# Tuer le processus si nécessaire
+taskkill /PID <PID> /F
+```
+
+#### Problèmes de permissions
+```powershell
+# Exécuter PowerShell en tant qu'administrateur si nécessaire
+# ou utiliser un environnement virtuel
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
 ## 🧪 Tests et Validation
 
 ### Tests de l'API
@@ -145,11 +241,54 @@ pytest tests/
 3. Testez le signalement de nouvelles menaces
 
 ### Tests d'Intégration
+
+#### Test de l'API de vérification d'URL
 ```bash
-# Test de l'API de vérification d'URL
+# Sur Linux/macOS
 curl -X POST "http://localhost:8000/api/v1/check-url" \
      -H "Content-Type: application/json" \
-     -d '{"url": "https://example.com"}'
+     -d '{
+       "url": "https://example.com",
+       "context": {
+         "timestamp": "2024-01-01T12:00:00Z",
+         "user_agent_hash": "abc123",
+         "client_version": "1.0.0"
+       }
+     }'
+```
+
+```powershell
+# Sur Windows (PowerShell)
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/check-url" `
+                 -Method POST `
+                 -ContentType "application/json" `
+                 -Body '{
+                   "url": "https://example.com",
+                   "context": {
+                     "timestamp": "2024-01-01T12:00:00Z",
+                     "user_agent_hash": "abc123",
+                     "client_version": "1.0.0"
+                   }
+                 }'
+```
+
+#### Test des endpoints de base
+```bash
+# Test de l'endpoint de santé
+curl http://localhost:8000/health
+
+# Test des statistiques
+curl http://localhost:8000/api/v1/stats
+
+# Test du flux de menaces
+curl http://localhost:8000/api/v1/threat-feed
+```
+
+```powershell
+# Sur Windows (PowerShell)
+Invoke-RestMethod -Uri "http://localhost:8000/health"
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/stats"
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/threat-feed"
 ```
 
 ## 📊 Métriques et Monitoring
@@ -210,14 +349,26 @@ Le projet est gouverné selon les principes établis dans la [Charte Éthique et
 
 ## 🌍 Communauté et Support
 
+Bastion Zero est un projet construit par et pour la communauté. Votre aide est précieuse !
+
 ### Canaux de Communication
-- **Site Web** : https://bastionzero.org
-- **Forum** : https://community.bastionzero.org
-- **Discord** : https://discord.gg/bastionzero
+- **Site Web** : https://bastionzero.org (à venir)
+- **Discussions GitHub** : Le meilleur endroit pour poser des questions et proposer des idées
+- **Discord** : https://discord.gg/bastionzero (lien à créer)
 - **Twitter** : @BastionZeroOrg
 
+### Comment Contribuer
+Nous cherchons de l'aide dans tous les domaines :
+- **Développement** (Python, JavaScript, Rust, Go)
+- **Sécurité** (Audits, recherche de vulnérabilités)
+- **Documentation** et **Traduction**
+- **Tests** et **Qualité du code**
+- **Design** et **Expérience utilisateur**
+
+Consultez notre fichier [`CONTRIBUTING.md`](CONTRIBUTING.md) pour commencer !
+
 ### Support Technique
-- **Documentation** : https://docs.bastionzero.org
+- **Documentation** : https://docs.bastionzero.org (à venir)
 - **Issues GitHub** : https://github.com/bastionzero/bastion-zero/issues
 - **Email** : support@bastionzero.org
 

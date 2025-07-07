@@ -366,3 +366,110 @@ Ce projet est sous licence MIT. Voir le fichier [LICENSE](LICENSE) pour plus de 
 **Bastion Zero** - Système immunitaire numérique collaboratif  
 Noyau IA v1.0.0 | Juillet 2025
 
+## 🚑 Dépannage & Conseils pour la Production
+
+### Erreur courante : "Could not import module 'main'"
+- **Cause principale** : Lancement depuis le mauvais dossier ou problème de module Python.
+- **Solution** :
+  1. Placez-vous dans le dossier `noyau-ia` :
+     - Sous PowerShell :
+       ```powershell
+       cd ..\noyau-ia
+       ```
+  2. Lancez l'API avec :
+     - Sous Windows :
+       ```powershell
+       uvicorn main:app --reload --host 0.0.0.0 --port 8000
+       # ou
+       python start.py
+       ```
+     - Sous Linux/Mac :
+       ```bash
+       uvicorn main:app --reload --host 0.0.0.0 --port 8000
+       # ou
+       python3 start.py
+       ```
+  3. Vérifiez que le fichier `main.py` est bien dans `noyau-ia/` et que le dossier contient un fichier `__init__.py`.
+  4. Si vous avez des modules manquants, créez des mocks minimalistes (voir exemples dans le projet).
+
+### Structure correcte des modules
+- Le dossier `noyau-ia` doit contenir :
+  - `main.py`, `ml_models.py`, `config.py`, `database.py`, `redis_client.py`, `celery.py`, `sentry_sdk.py`, `structlog.py`, `email_validator.py`, `__init__.py`.
+- Si un module est absent, créez un fichier vide ou un mock minimal.
+
+### Problèmes de dépendances
+- Installez toutes les dépendances :
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- Pour les modules non listés (ex : Jinja2, SQLAlchemy), ajoutez-les manuellement :
+  ```powershell
+  pip install Jinja2 SQLAlchemy
+  ```
+
+---
+
+## ✅ Guide de test complet (production ready)
+
+### 1. Lancement de l'API
+- Placez-vous dans le dossier `noyau-ia` :
+  ```powershell
+  cd ..\noyau-ia
+  ```
+- Lancez l'API :
+  ```powershell
+  uvicorn main:app --reload --host 0.0.0.0 --port 8000
+  # ou
+  python start.py
+  ```
+- Vérifiez que l'API répond sur http://localhost:8000/docs
+
+### 2. Vérification des endpoints critiques
+- Vérifiez `/api/v1/check-url`, `/api/v1/report-threat`, `/api/v1/stats`, `/metrics`, `/validate` (tableau de bord des validateurs).
+- Exemple :
+  ```powershell
+  curl -X POST "http://localhost:8000/api/v1/check-url" -H "Content-Type: application/json" -d '{"url": "https://example.com"}'
+  ```
+
+### 3. Lancement des tests automatiques
+- Depuis `noyau-ia` :
+  ```powershell
+  pytest
+  ```
+
+### 4. Supervision Prometheus/Grafana
+- Lancez Prometheus et Grafana via Docker Compose :
+  ```powershell
+  cd ..
+  docker-compose up --build
+  ```
+- Accédez à Grafana sur http://localhost:3000 (admin/admin par défaut).
+- Vérifiez les dashboards et les métriques exposées.
+
+### 5. Déploiement Docker/Kubernetes
+- Pour un test local :
+  ```powershell
+  docker-compose up --build
+  ```
+- Pour la production :
+  ```powershell
+  cd ..\k8s
+  ./deploy.sh
+  ./test-deployment.sh
+  ```
+
+---
+
+## 🏁 Checklist de validation production
+- [ ] L'API FastAPI démarre sans erreur
+- [ ] Tous les endpoints critiques répondent
+- [ ] Les tests automatiques passent
+- [ ] Les métriques Prometheus sont exposées
+- [ ] Le dashboard Grafana fonctionne
+- [ ] Le déploiement Docker/K8s fonctionne
+- [ ] Les erreurs d'import/module sont absentes
+
+---
+
+Pour toute question ou bug, ouvrez une issue ou contactez l'équipe Bastion Zero.
+

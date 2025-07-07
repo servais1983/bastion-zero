@@ -1,0 +1,213 @@
+# noyau-ia/alerts.yml
+# Règles d'alerte Prometheus pour Bastion Zero
+
+groups:
+  - name: bastion-zero-alerts
+    rules:
+      # Alerte si l'API n'est pas accessible
+      - alert: APIDown
+        expr: up{job="bastion-zero-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API Bastion Zero inaccessible"
+          description: "L'API Bastion Zero n'est pas accessible depuis {{ $labels.instance }}"
+
+      # Alerte si le temps de réponse est trop élevé
+      - alert: HighResponseTime
+        expr: histogram_quantile(0.95, bastionzero_request_duration_seconds_bucket) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Temps de réponse élevé"
+          description: "Le temps de réponse 95e percentile est supérieur à 2 secondes"
+
+      # Alerte si trop d'erreurs 5xx
+      - alert: HighErrorRate
+        expr: rate(bastionzero_requests_total{status=~"5.."}[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Taux d'erreur élevé"
+          description: "Plus de 10% des requêtes retournent des erreurs 5xx"
+
+      # Alerte si la précision du modèle ML est faible
+      - alert: LowModelAccuracy
+        expr: bastionzero_model_accuracy < 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Précision du modèle ML faible"
+          description: "La précision du modèle ML est inférieure à 80%"
+
+      # Alerte si trop de connexions actives
+      - alert: TooManyConnections
+        expr: bastionzero_active_connections > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Trop de connexions actives"
+          description: "Plus de 1000 connexions actives simultanées"
+
+      # Alerte si le taux de cache est faible
+      - alert: LowCacheHitRate
+        expr: bastionzero_cache_hit_ratio < 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taux de cache faible"
+          description: "Le taux de succès du cache est inférieur à 50%"
+
+      # Alerte si beaucoup de détections de menaces
+      - alert: HighThreatDetectionRate
+        expr: rate(bastionzero_threat_detections_total[5m]) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taux de détection de menaces élevé"
+          description: "Plus de 100 détections de menaces par minute"
+
+      # Alerte si la base de données n'est pas accessible
+      - alert: DatabaseDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Base de données inaccessible"
+          description: "La base de données PostgreSQL n'est pas accessible"
+
+      # Alerte si Redis n'est pas accessible
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis inaccessible"
+          description: "Le cache Redis n'est pas accessible"
+
+  - name: bastionzero-api
+    rules:
+      # Alerte si le taux d'erreur est élevé
+      - alert: BastionZeroAPIHighErrorRate
+        expr: rate(bastionzero_requests_total{job="bastionzero-api", status=~"5.."}[5m]) / rate(bastionzero_requests_total{job="bastionzero-api"}[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          service: bastionzero-api
+        annotations:
+          summary: "Taux d'erreur élevé pour Bastion Zero API"
+          description: "Le taux d'erreur 5xx est supérieur à 5% sur {{ $labels.instance }}"
+
+      # Alerte si le nombre de connexions actives est élevé
+      - alert: BastionZeroAPIHighActiveConnections
+        expr: bastionzero_active_connections{job="bastionzero-api"} > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: bastionzero-api
+        annotations:
+          summary: "Nombre élevé de connexions actives"
+          description: "Plus de 100 connexions actives sur {{ $labels.instance }}"
+
+  - name: bastionzero-threats
+    rules:
+      # Alerte si le nombre de détections de menaces est anormalement élevé
+      - alert: BastionZeroHighThreatDetectionRate
+        expr: rate(bastionzero_threat_detections_total{job="bastionzero-api"}[5m]) > 100
+        for: 2m
+        labels:
+          severity: warning
+          service: bastionzero-api
+        annotations:
+          summary: "Taux élevé de détection de menaces"
+          description: "Plus de 100 détections de menaces par minute sur {{ $labels.instance }}"
+
+      # Alerte si le taux de cache est faible
+      - alert: BastionZeroLowCacheHitRatio
+        expr: bastionzero_cache_hit_ratio{job="bastionzero-api"} < 0.5
+        for: 10m
+        labels:
+          severity: warning
+          service: bastionzero-api
+        annotations:
+          summary: "Taux de cache faible"
+          description: "Le taux de succès du cache est inférieur à 50% sur {{ $labels.instance }}"
+
+      # Alerte si la précision du modèle ML est faible
+      - alert: BastionZeroLowModelAccuracy
+        expr: bastionzero_model_accuracy{job="bastionzero-api"} < 0.8
+        for: 15m
+        labels:
+          severity: warning
+          service: bastionzero-api
+        annotations:
+          summary: "Précision du modèle ML faible"
+          description: "La précision du modèle ML est inférieure à 80% sur {{ $labels.instance }}"
+
+  - name: bastionzero-infrastructure
+    rules:
+      # Alerte si l'utilisation CPU est élevée
+      - alert: BastionZeroHighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: system
+        annotations:
+          summary: "Utilisation CPU élevée"
+          description: "L'utilisation CPU est supérieure à 80% sur {{ $labels.instance }}"
+
+      # Alerte si l'utilisation mémoire est élevée
+      - alert: BastionZeroHighMemoryUsage
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          service: system
+        annotations:
+          summary: "Utilisation mémoire élevée"
+          description: "L'utilisation mémoire est supérieure à 85% sur {{ $labels.instance }}"
+
+      # Alerte si l'espace disque est faible
+      - alert: BastionZeroLowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+        for: 5m
+        labels:
+          severity: warning
+          service: system
+        annotations:
+          summary: "Espace disque faible"
+          description: "Moins de 10% d'espace disque disponible sur {{ $labels.instance }}"
+
+  - name: bastionzero-business
+    rules:
+      # Alerte si le nombre de signalements est anormalement élevé
+      - alert: BastionZeroHighThreatReportRate
+        expr: rate(bastionzero_threat_reports_total{job="bastionzero-api"}[5m]) > 50
+        for: 2m
+        labels:
+          severity: warning
+          service: bastionzero-api
+        annotations:
+          summary: "Taux élevé de signalements de menaces"
+          description: "Plus de 50 signalements de menaces par minute - possible attaque en cours"
+
+      # Alerte si le score de menace moyen est élevé
+      - alert: BastionZeroHighAverageThreatScore
+        expr: bastionzero_threat_score_sum / bastionzero_threat_score_count > 0.8
+        for: 10m
+        labels:
+          severity: warning
+          service: bastionzero-api
+        annotations:
+          summary: "Score de menace moyen élevé"
+          description: "Le score de menace moyen est supérieur à 0.8 - augmentation des menaces détectées" 

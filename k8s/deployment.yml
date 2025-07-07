@@ -1,0 +1,286 @@
+# k8s/deployment.yml
+# Manifestes Kubernetes pour le déploiement de Bastion Zero en production
+
+# --- Service de la base de données PostgreSQL ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bastionzero-db
+  labels:
+    app: bastionzero-db
+spec:
+  selector:
+    app: bastionzero-db
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bastionzero-db
+  labels:
+    app: bastionzero-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bastionzero-db
+  template:
+    metadata:
+      labels:
+        app: bastionzero-db
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_USER
+          value: "bastionzero"
+        - name: POSTGRES_PASSWORD
+          value: "bastionzero_secure_password_2024"
+        - name: POSTGRES_DB
+          value: "bastionzero"
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: postgres-storage
+          mountPath: /var/lib/postgresql/data
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+      volumes:
+      - name: postgres-storage
+        persistentVolumeClaim:
+          claimName: postgres-pvc
+
+# --- PVC pour PostgreSQL ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+
+# --- Service du cache Redis ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bastionzero-cache
+  labels:
+    app: bastionzero-cache
+spec:
+  selector:
+    app: bastionzero-cache
+  ports:
+    - protocol: TCP
+      port: 6379
+      targetPort: 6379
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bastionzero-cache
+  labels:
+    app: bastionzero-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bastionzero-cache
+  template:
+    metadata:
+      labels:
+        app: bastionzero-cache
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+
+# --- ConfigMap pour la configuration de l'API ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bastionzero-config
+data:
+  LOG_LEVEL: "INFO"
+  MODEL_CACHE_SIZE: "1000"
+  MAX_CONCURRENT_REQUESTS: "100"
+  THREAT_FEED_UPDATE_INTERVAL: "3600"
+
+# --- Secret pour les variables sensibles ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bastionzero-secrets
+type: Opaque
+data:
+  # Base64 encoded values - à remplacer par de vraies valeurs en production
+  DATABASE_URL: "cG9zdGdyZXNxbDovL2Jhc3Rpb256ZXJvOmJhc3Rpb256ZXJvX3NlY3VyZV9wYXNzd29yZF8yMDI0QGJhc3Rpb256ZXJvLWRiL2Jhc3Rpb256ZXJv"
+  REDIS_URL: "cmVkaXM6Ly9iYXN0aW9uemVyby1jYWNoZTo2Mzc5"
+  API_SECRET_KEY: "YmFzdGlvbnplcm9fc2VjcmV0X2tleV8yMDI0X3Byb2R1Y3Rpb24="
+
+# --- Service de l'API Noyau IA ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bastionzero-api
+  labels:
+    app: bastionzero-api
+spec:
+  selector:
+    app: bastionzero-api
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+  type: LoadBalancer # Expose le service à l'extérieur du cluster
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bastionzero-api
+  labels:
+    app: bastionzero-api
+spec:
+  replicas: 3 # Haute disponibilité avec 3 instances
+  selector:
+    matchLabels:
+      app: bastionzero-api
+  template:
+    metadata:
+      labels:
+        app: bastionzero-api
+    spec:
+      containers:
+      - name: api
+        image: bastionzero-ia:latest
+        ports:
+        - containerPort: 8000
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: bastionzero-secrets
+              key: DATABASE_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: bastionzero-secrets
+              key: REDIS_URL
+        - name: API_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: bastionzero-secrets
+              key: API_SECRET_KEY
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: bastionzero-config
+              key: LOG_LEVEL
+        - name: MODEL_CACHE_SIZE
+          valueFrom:
+            configMapKeyRef:
+              name: bastionzero-config
+              key: MODEL_CACHE_SIZE
+        - name: MAX_CONCURRENT_REQUESTS
+          valueFrom:
+            configMapKeyRef:
+              name: bastionzero-config
+              key: MAX_CONCURRENT_REQUESTS
+        - name: THREAT_FEED_UPDATE_INTERVAL
+          valueFrom:
+            configMapKeyRef:
+              name: bastionzero-config
+              key: THREAT_FEED_UPDATE_INTERVAL
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+
+# --- Horizontal Pod Autoscaler pour l'API ---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: bastionzero-api-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: bastionzero-api
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+# --- Ingress pour l'exposition externe ---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bastionzero-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  tls:
+  - hosts:
+    - api.bastionzero.com
+    secretName: bastionzero-tls
+  rules:
+  - host: api.bastionzero.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: bastionzero-api
+            port:
+              number: 80 

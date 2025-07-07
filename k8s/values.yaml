@@ -1,0 +1,142 @@
+# k8s/values.yaml
+# Configuration Helm pour Bastion Zero
+
+# Configuration globale
+global:
+  environment: production
+  domain: api.bastionzero.com
+
+# Configuration de l'API
+api:
+  replicaCount: 3
+  image:
+    repository: bastionzero-ia
+    tag: latest
+    pullPolicy: Always
+  
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      nginx.ingress.kubernetes.io/rewrite-target: /
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: api.bastionzero.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: bastionzero-tls
+        hosts:
+          - api.bastionzero.com
+
+# Configuration de la base de données
+database:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 15-alpine
+  
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  
+  auth:
+    username: bastionzero
+    password: bastionzero_secure_password_2024
+    database: bastionzero
+
+# Configuration du cache Redis
+cache:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7-alpine
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  
+  persistence:
+    enabled: false  # Redis en mode cache uniquement
+
+# Configuration du monitoring
+monitoring:
+  enabled: true
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      interval: 30s
+  
+  grafana:
+    enabled: false  # À activer si nécessaire
+
+# Configuration des sauvegardes
+backup:
+  enabled: true
+  schedule: "0 2 * * *"  # Tous les jours à 2h
+  retention: 30  # Garder 30 jours de sauvegardes
+  storage:
+    size: 50Gi
+
+# Configuration de la sécurité
+security:
+  networkPolicy:
+    enabled: true
+  
+  podSecurityPolicy:
+    enabled: false  # Déprécié en K8s 1.21+
+  
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+
+# Configuration des secrets
+secrets:
+  # Ces valeurs doivent être définies via --set ou un fichier secret
+  databaseUrl: ""
+  redisUrl: ""
+  apiSecretKey: ""
+
+# Configuration des logs
+logging:
+  level: INFO
+  format: json
+  retention: 30d
+
+# Configuration des métriques
+metrics:
+  enabled: true
+  port: 8000
+  path: /metrics 

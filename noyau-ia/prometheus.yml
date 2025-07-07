@@ -1,0 +1,57 @@
+# noyau-ia/prometheus.yml
+# Configuration Prometheus pour Bastion Zero
+
+global:
+  scrape_interval: 15s  # Collecte toutes les 15 secondes
+  evaluation_interval: 15s
+
+# Règles d'alerte
+rule_files:
+  - "alerts.yml"
+
+# Configuration des alertes
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Configuration de la collecte de métriques
+scrape_configs:
+  # API Bastion Zero
+  - job_name: 'bastion-zero-api'
+    static_configs:
+      - targets: ['api:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Base de données PostgreSQL
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:5432']
+    scrape_interval: 30s
+
+  # Cache Redis
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+    scrape_interval: 30s
+
+  # Prometheus lui-même
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+# Configuration du stockage
+storage:
+  tsdb:
+    path: /prometheus/data
+    retention.time: 30d  # Rétention de 30 jours
+    retention.size: 10GB  # Limite de taille
+
+# Configuration des métriques personnalisées
+metric_relabel_configs:
+  # Filtrer les métriques non désirées
+  - source_labels: [__name__]
+    regex: '.*_total'
+    action: keep 

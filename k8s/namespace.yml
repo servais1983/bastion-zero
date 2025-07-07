@@ -1,0 +1,86 @@
+# k8s/namespace.yml
+# Configuration du namespace et des politiques de sécurité
+
+# --- Namespace pour Bastion Zero ---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bastionzero
+  labels:
+    name: bastionzero
+    purpose: cybersecurity-platform
+
+# --- Network Policy pour isoler les services ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bastionzero-network-policy
+  namespace: bastionzero
+spec:
+  podSelector:
+    matchLabels:
+      app: bastionzero-api
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: bastionzero
+    ports:
+    - protocol: TCP
+      port: 8000
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: bastionzero-db
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          app: bastionzero-cache
+    ports:
+    - protocol: TCP
+      port: 6379
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 80
+
+# --- Resource Quota pour limiter l'utilisation des ressources ---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: bastionzero-quota
+  namespace: bastionzero
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+    persistentvolumeclaims: "5"
+    services: "10"
+    services.loadbalancers: "2"
+
+# --- Limit Range pour définir les limites par pod ---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: bastionzero-limits
+  namespace: bastionzero
+spec:
+  limits:
+  - default:
+      cpu: 500m
+      memory: 512Mi
+    defaultRequest:
+      cpu: 250m
+      memory: 256Mi
+    type: Container 

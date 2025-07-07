@@ -72,6 +72,16 @@ def initialize_application():
         initialize_models()
         logger.info("Modèles ML initialisés")
         
+        # Initialiser la base de données
+        try:
+            import database
+            if database.init_database():
+                logger.info("Base de données initialisée")
+            else:
+                logger.warning("Base de données non disponible - mode dégradé")
+        except Exception as e:
+            logger.warning(f"Base de données non disponible: {e} - mode dégradé")
+        
         # Créer les répertoires nécessaires
         os.makedirs(settings.model_path, exist_ok=True)
         os.makedirs("data", exist_ok=True)

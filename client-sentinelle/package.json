@@ -1,0 +1,21 @@
+{
+  "name": "bastion-zero-client-sentinelle",
+  "version": "1.0.0",
+  "description": "Extension Chrome pour Bastion Zero - Client Sentinelle",
+  "main": "background.js",
+  "scripts": {
+    "test": "echo \"Tests not implemented yet\" && exit 0",
+    "build": "echo \"Build not implemented yet\" && exit 0",
+    "lint": "echo \"Linting not implemented yet\" && exit 0"
+  },
+  "keywords": [
+    "chrome-extension",
+    "cybersecurity",
+    "phishing-detection",
+    "bastion-zero"
+  ],
+  "author": "Bastion Zero Team",
+  "license": "MIT",
+  "devDependencies": {},
+  "dependencies": {}
+} 

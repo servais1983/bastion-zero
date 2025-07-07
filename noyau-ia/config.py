@@ -8,6 +8,12 @@ import os
 from typing import Dict, Any
 from pydantic import BaseSettings
 
+# Module de configuration minimal
+
+DATABASE_URL = "sqlite:///./bastion_zero.db"
+REDIS_URL = "redis://localhost:6379"
+ENVIRONMENT = "development"
+
 class Settings(BaseSettings):
     """Configuration de l'application"""
     
@@ -19,8 +25,8 @@ class Settings(BaseSettings):
     port: int = 8000
     
     # Configuration de la base de données
-    database_url: str = "postgresql://user:password@localhost/bastionzero"
-    redis_url: str = "redis://localhost:6379"
+    database_url: str = DATABASE_URL
+    redis_url: str = REDIS_URL
     
     # Configuration de sécurité
     secret_key: str = "your-secret-key-here"
@@ -173,7 +179,7 @@ EXTERNAL_API_CONFIG = {
 
 # Configuration de déploiement
 DEPLOYMENT_CONFIG = {
-    "environment": os.getenv("ENVIRONMENT", "development"),
+    "environment": ENVIRONMENT,
     "workers": int(os.getenv("WORKERS", "4")),
     "max_requests": int(os.getenv("MAX_REQUESTS", "1000")),
     "max_requests_jitter": int(os.getenv("MAX_REQUESTS_JITTER", "100")),
