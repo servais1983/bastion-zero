@@ -7,6 +7,7 @@ Lance l'API FastAPI avec la configuration appropriée
 import sys
 import os
 import logging
+import logging.config
 import asyncio
 from pathlib import Path
 
@@ -75,10 +76,11 @@ def initialize_application():
         # Initialiser la base de données
         try:
             import database
-            if database.init_database():
-                logger.info("Base de données initialisée")
+            database.init_database()
+            if database.test_connection():
+                logger.info("Base de données initialisée et connexion vérifiée")
             else:
-                logger.warning("Base de données non disponible - mode dégradé")
+                logger.warning("Base de données initialisée mais connexion échouée - mode dégradé")
         except Exception as e:
             logger.warning(f"Base de données non disponible: {e} - mode dégradé")
         

@@ -23,6 +23,10 @@ import uvicorn
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
+# Configuration du logging (doit être initialisé avant tout import conditionnel)
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # Monitoring Prometheus
 import prometheus_client
 from prometheus_client import Counter, Histogram, Gauge, Summary
@@ -57,11 +61,6 @@ except ImportError:
 
 # Configuration Redis pour le cache
 import redis
-import json
-
-# Configuration du logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 # Métriques Prometheus
 # Compteurs pour les requêtes
@@ -177,7 +176,7 @@ if os.getenv("ENVIRONMENT", "development") == "development":
     logger.info("Mode développement - Redis désactivé")
 else:
     try:
-        redis_client = redis.from_url("redis://localhost:6379", decode_responses=True)
+        redis_client = redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"), decode_responses=True)
         # Test de connexion Redis
         redis_client.ping()
         logger.info("Redis connecté avec succès")
@@ -579,7 +578,7 @@ async def check_url(request: URLCheckRequest):
         
         # Analyser l'URL avec métriques
         start_time = time.time()
-        analysis_result = threat_analyzer.analyze_url(str(request.url), request.context.dict())
+        analysis_result = threat_analyzer.analyze_url(str(request.url), request.context.model_dump())
         analysis_duration = time.time() - start_time
         
         # Enregistrer les métriques de détection
@@ -607,7 +606,7 @@ async def check_url(request: URLCheckRequest):
                 "details": analysis_result.details
             },
             "metadata": {
-                "processing_time_ms": 150,
+                "processing_time_ms": int(analysis_duration * 1000),
                 "cache_hit": False
             }
         }

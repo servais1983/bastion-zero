@@ -390,42 +390,19 @@ class EnsembleDetector:
 ensemble_detector = EnsembleDetector()
 
 def initialize_models():
-    """Initialise les modèles avec des données d'entraînement simulées"""
+    """Initialise les modèles ML (chargement des modèles pré-entraînés)"""
     logger.info("Initialisation des modèles ML...")
-    
-    # Données d'entraînement simulées pour le phishing
-    training_data = [
-        ("https://secure-paypal-verification.com/login", 1),
-        ("https://amazon-security-update.net/account", 1),
-        ("https://microsoft-account-suspended.org/verify", 1),
-        ("https://google.com/search", 0),
-        ("https://github.com/user/repo", 0),
-        ("https://stackoverflow.com/questions", 0),
-        ("https://fake-bank-login.com/secure", 1),
-        ("https://wikipedia.org/wiki/article", 0),
-    ]
-    
-    # Entraîner le détecteur de phishing
-    ensemble_detector.phishing_detector.train(training_data)
-    
+    logger.info(f"Détecteur de phishing prêt: {ensemble_detector.phishing_detector.is_trained}")
     logger.info("Modèles ML initialisés avec succès")
 
 if __name__ == "__main__":
     # Test des modèles
     initialize_models()
-    
+
     # Test d'analyse
     test_url = "https://secure-paypal-verification.com/login"
     result = ensemble_detector.analyze_comprehensive(test_url)
     print(f"Résultat d'analyse pour {test_url}:")
+    import json
     print(json.dumps(result, indent=2, default=str))
-
-# Module minimal pour les modèles ML
-
-class DummyModel:
-    def predict(self, x):
-        return 0.5
-
-def load_model(name):
-    return DummyModel()
 

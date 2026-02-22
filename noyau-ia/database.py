@@ -4,7 +4,7 @@ Module de base de données pour Bastion Zero
 Gestion des modèles SQLAlchemy et connexions
 """
 
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, Float, Text, JSON, Boolean, text
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, Float, Text, JSON, Boolean, text, Index
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from sqlalchemy.sql import func
 from datetime import datetime
@@ -35,8 +35,8 @@ Base = declarative_base()
 class ThreatReportDB(Base):
     """Modèle pour les signalements de menaces"""
     __tablename__ = "threat_reports"
-    
-    id = Column(Integer, primary_key=True, index=True)
+
+    id = Column(String(50), primary_key=True, index=True)
     url = Column(String(500), nullable=False, index=True)
     report_type = Column(String(100), nullable=False, index=True)
     reported_at = Column(DateTime, default=func.now(), nullable=False)
