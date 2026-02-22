@@ -262,12 +262,13 @@ class BastionZeroPopup {
             if (!response.ok) throw new Error('Réponse du serveur non OK');
 
             const result = await response.json();
-            const stats = result.data.community_metrics;
+            const community = result.data.community_metrics;
+            const threatStats = result.data.threat_statistics;
 
             // Mettre à jour l'interface utilisateur avec les vraies données
-            document.getElementById('threatsBlocked').textContent = this.formatNumber(stats.threats_blocked_24h || 0);
-            document.getElementById('usersProtected').textContent = this.formatNumber(stats.users_protected_total || 0);
-            document.getElementById('reportsSubmitted').textContent = this.formatNumber(stats.reports_submitted_total || 0);
+            document.getElementById('threatsBlocked').textContent = this.formatNumber(threatStats.threats_blocked_24h || 0);
+            document.getElementById('usersProtected').textContent = this.formatNumber(community.users_protected_total || 0);
+            document.getElementById('reportsSubmitted').textContent = this.formatNumber(community.reports_submitted_total || 0);
 
         } catch (error) {
             console.error('Erreur lors du chargement des statistiques:', error);

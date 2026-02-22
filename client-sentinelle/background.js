@@ -497,12 +497,95 @@ class BastionZeroBackground {
 
   async handleFalsePositiveReport(url) {
     console.log(`Contestation reçue pour l'URL : ${url}`);
-    // On utilise la même fonction de signalement, mais avec des données spécifiques
     const evidenceData = {
-        type: 'false_positive_report', // Type de rapport spécifique !
+        type: 'false_positive_report',
         description: 'Contestation de blocage par l\'utilisateur.',
     };
     return this.reportThreat(url, evidenceData);
+  }
+
+  async syncThreatDatabase() {
+    try {
+      console.log('Synchronisation de la base de données des menaces...');
+      const response = await fetch(`${this.apiBaseUrl}/threat-feed?limit=500`, {
+        headers: {
+          'X-Client-Type': 'browser-extension',
+          'X-Client-Version': chrome.runtime.getManifest().version
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Erreur API threat-feed: ${response.status}`);
+      }
+
+      const result = await response.json();
+      const threats = result?.data?.threats ?? [];
+
+      // Mettre à jour le cache local avec les menaces connues
+      for (const threat of threats) {
+        for (const url of (threat.indicators?.urls ?? [])) {
+          try {
+            const urlHash = await this.hashUrl(url);
+            this.threatCache.set(urlHash, {
+              data: {
+                threat_level: threat.severity === 'high' ? 'HIGH' : 'MEDIUM',
+                confidence: threat.confidence_metrics?.overall_confidence ?? 0.7,
+                threat_types: [threat.type],
+                recommended_action: threat.severity === 'high' ? 'BLOCK' : 'WARN',
+                reputation_score: 1 - (threat.confidence_metrics?.overall_confidence ?? 0.7)
+              },
+              timestamp: Date.now()
+            });
+          } catch (e) {
+            // URL invalide, ignorer
+          }
+        }
+      }
+
+      await this.saveThreatCache();
+      console.log(`Synchronisation terminée: ${threats.length} menaces chargées`);
+    } catch (error) {
+      console.error('Erreur lors de la synchronisation:', error);
+    }
+  }
+
+  async toggleProtection() {
+    try {
+      this.isEnabled = !this.isEnabled;
+      await chrome.storage.sync.set({ isEnabled: this.isEnabled });
+
+      // Mettre à jour l'icône de toutes les fenêtres
+      chrome.action.setIcon({
+        path: {
+          16: this.isEnabled ? 'icons/icon16.png' : 'icons/icon-disabled16.png',
+          48: this.isEnabled ? 'icons/icon48.png' : 'icons/icon-disabled48.png',
+          128: this.isEnabled ? 'icons/icon128.png' : 'icons/icon-disabled128.png'
+        }
+      });
+
+      const label = this.isEnabled ? 'Protection activée' : 'Protection désactivée';
+      this.showNotification('Bastion Zero', label);
+      console.log(label);
+    } catch (error) {
+      console.error('Erreur lors du toggle de protection:', error);
+    }
+  }
+
+  async reportCurrentPageAsThreat() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.url || !this.isValidUrl(tab.url)) {
+        console.log('Aucune URL valide sur l\'onglet actif');
+        return;
+      }
+      await this.reportThreat(tab.url, {
+        type: 'user_report',
+        description: 'Signalement manuel depuis le raccourci clavier.',
+        additionalEvidence: { pageTitle: tab.title }
+      });
+    } catch (error) {
+      console.error('Erreur lors du signalement de la page courante:', error);
+    }
   }
 }
 

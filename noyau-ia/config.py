@@ -6,7 +6,11 @@ Paramètres de configuration pour l'API et les modèles ML
 
 import os
 from typing import Dict, Any
-from pydantic import BaseSettings
+
+try:
+    from pydantic_settings import BaseSettings
+except ImportError:
+    from pydantic import BaseSettings  # pydantic v1 fallback
 
 # Module de configuration minimal
 
