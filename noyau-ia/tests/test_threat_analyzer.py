@@ -408,3 +408,129 @@ class TestThreatAnalyzerAnalyzeURL:
         assert result.threat_level == "UNKNOWN"
         assert result.confidence == 0.0
         assert result.recommended_action == "ALLOW"
+
+
+class TestThreatAnalyzerCalculateConfidence:
+    """Tests pour _calculate_confidence, notamment le chemin domaine connu."""
+
+    def setup_method(self):
+        import sys, os
+        from unittest.mock import patch, MagicMock
+        mock_db = MagicMock()
+        mock_db.get_db = MagicMock(return_value=None)
+        mock_db.init_database = MagicMock(return_value=None)
+        mock_db.test_connection = MagicMock(return_value=True)
+        sys.modules['database'] = mock_db
+        with patch.dict('sys.modules', {
+            'redis': MagicMock(),
+            'prometheus_client': MagicMock(),
+            'database': mock_db,
+        }):
+            from main import ThreatAnalyzer
+            self.analyzer = ThreatAnalyzer()
+
+    def test_confidence_known_safe_domain(self):
+        """Un domaine connu sûr doit augmenter la confiance."""
+        components = {
+            'scheme': 'https',
+            'domain': 'google.com',
+            'full_url': 'https://google.com',
+        }
+        confidence = self.analyzer._calculate_confidence(components, 0.0)
+        # google.com est dans known_safe_domains → +0.3 bonus
+        assert confidence >= 0.5
+
+    def test_confidence_known_malicious_domain(self):
+        """Un domaine connu malveillant avec score élevé doit avoir confiance maximale."""
+        components = {
+            'scheme': 'https',
+            'domain': 'phishing-example.com',
+            'full_url': 'https://phishing-example.com',
+        }
+        confidence = self.analyzer._calculate_confidence(components, 85.0)
+        assert confidence >= 0.8
+
+    def test_confidence_capped_at_1(self):
+        """La confiance ne doit pas dépasser 1.0."""
+        components = {
+            'scheme': 'https',
+            'domain': 'phishing-example.com',
+            'full_url': 'https://phishing-example.com/login/secure/verify',
+        }
+        confidence = self.analyzer._calculate_confidence(components, 100.0)
+        assert confidence <= 1.0
+
+
+class TestThreatAnalyzerBrandImpersonationFactor:
+    """Test du facteur brand_impersonation dans _get_risk_factors."""
+
+    def setup_method(self):
+        import sys
+        from unittest.mock import MagicMock, patch
+        mock_db = MagicMock()
+        mock_db.get_db = MagicMock(return_value=None)
+        mock_db.init_database = MagicMock(return_value=None)
+        mock_db.test_connection = MagicMock(return_value=True)
+        sys.modules['database'] = mock_db
+        with patch.dict('sys.modules', {
+            'redis': MagicMock(),
+            'prometheus_client': MagicMock(),
+            'database': mock_db,
+        }):
+            from main import ThreatAnalyzer
+            self.analyzer = ThreatAnalyzer()
+
+    def test_brand_impersonation_in_risk_factors(self):
+        """paypal-fake.com doit déclencher le facteur brand_impersonation."""
+        components = {
+            'scheme': 'https',
+            'domain': 'paypal-login-verify.com',
+            'full_url': 'https://paypal-login-verify.com',
+        }
+        factors = self.analyzer._get_risk_factors(components)
+        assert "brand_impersonation" in factors
+
+    def test_no_brand_impersonation_for_real_brand(self):
+        """Un domaine de marque réel ne doit pas déclencher brand_impersonation."""
+        components = {
+            'scheme': 'https',
+            'domain': 'paypal.com',
+            'full_url': 'https://paypal.com',
+        }
+        factors = self.analyzer._get_risk_factors(components)
+        assert "brand_impersonation" not in factors
+
+
+class TestThreatAnalyzerExceptionPaths:
+    """Tests pour les chemins d'exception de ThreatAnalyzer."""
+
+    def setup_method(self):
+        import sys
+        from unittest.mock import MagicMock, patch
+        mock_db = MagicMock()
+        mock_db.get_db = MagicMock(return_value=None)
+        mock_db.init_database = MagicMock(return_value=None)
+        mock_db.test_connection = MagicMock(return_value=True)
+        sys.modules['database'] = mock_db
+        with patch.dict('sys.modules', {
+            'redis': MagicMock(),
+            'prometheus_client': MagicMock(),
+            'database': mock_db,
+        }):
+            from main import ThreatAnalyzer
+            self.analyzer = ThreatAnalyzer()
+
+    def test_parse_url_exception_returns_fallback(self):
+        """_parse_url doit retourner un dict minimal si urlparse lève une exception."""
+        from unittest.mock import patch
+        with patch('urllib.parse.urlparse', side_effect=Exception("Parse error")):
+            result = self.analyzer._parse_url("https://example.com")
+        assert 'full_url' in result
+
+    def test_analyze_url_exception_returns_default_response(self):
+        """analyze_url doit retourner une réponse par défaut si une exception se produit."""
+        from unittest.mock import patch
+        with patch.object(self.analyzer, '_parse_url', side_effect=Exception("Crash")):
+            result = self.analyzer.analyze_url("https://example.com", {})
+        assert result.threat_level == "UNKNOWN"
+        assert result.confidence == 0.0

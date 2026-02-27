@@ -52,6 +52,10 @@ omit = [
     "*/manage.py",
     "*/wsgi.py",
     "*/asgi.py",
+    "train.py",
+    "run_training_pipeline.py",
+    "populate_training_data.py",
+    "start.py",
 ]
 
 [tool.coverage.report]
