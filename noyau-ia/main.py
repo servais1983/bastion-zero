@@ -357,7 +357,7 @@ class ThreatAnalyzer:
         if self._is_ip_address(domain):
             score += 15
         
-        return min(score, 100.0)
+        return max(0.0, min(score, 100.0))
 
     def _determine_threat_level(self, risk_score: float) -> str:
         """Détermine le niveau de menace basé sur le score de risque"""
