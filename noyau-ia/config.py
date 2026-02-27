@@ -9,7 +9,7 @@ from typing import Dict, Any
 
 try:
     from pydantic_settings import BaseSettings
-except ImportError:
+except ImportError:  # pragma: no cover
     from pydantic import BaseSettings  # pydantic v1 fallback
 
 # Module de configuration minimal

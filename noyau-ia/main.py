@@ -4,12 +4,12 @@ Bastion Zero - Noyau d'Analyse IA
 API FastAPI pour la détection de cybermenaces
 """
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, Depends, Request
+from fastapi import FastAPI, HTTPException, BackgroundTasks, Depends, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, HttpUrl, validator
+from pydantic import BaseModel, HttpUrl, Field, validator
 from typing import List, Optional, Dict, Any
 import hashlib
 import re
@@ -17,11 +17,21 @@ import time
 import asyncio
 import logging
 import os
+import uuid
+import secrets
 from datetime import datetime, timedelta
 import json
 import uvicorn
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
+
+try:
+    from slowapi import Limiter, _rate_limit_exceeded_handler
+    from slowapi.util import get_remote_address
+    from slowapi.errors import RateLimitExceeded
+    RATE_LIMITING_AVAILABLE = True
+except ImportError:  # pragma: no cover
+    RATE_LIMITING_AVAILABLE = False
 
 # Configuration du logging (doit être initialisé avant tout import conditionnel)
 logging.basicConfig(level=logging.INFO)
@@ -81,26 +91,81 @@ MODEL_ACCURACY = Gauge('bastionzero_model_accuracy', 'Précision du modèle ML')
 # Résumés pour les statistiques
 THREAT_SCORE_SUMMARY = Summary('bastionzero_threat_score', 'Score de menace')
 
+# --- Configuration de sécurité ---
+# Clé API pour les endpoints sensibles (charger depuis l'environnement)
+API_KEY = os.getenv("API_KEY", "")
+REQUIRE_API_KEY = os.getenv("REQUIRE_API_KEY", "false").lower() == "true"
+
+# Origines CORS autorisées (charger depuis l'environnement en production)
+_cors_origins_env = os.getenv("ALLOWED_ORIGINS", "")
+if _cors_origins_env:
+    ALLOWED_ORIGINS = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
+else:
+    # En développement uniquement – restreindre en production via ALLOWED_ORIGINS
+    ALLOWED_ORIGINS = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:8080",
+    ]
+
+# Désactiver la documentation Swagger/Redoc en production
+_is_production = os.getenv("ENVIRONMENT", "development") != "development"
+_docs_url = None if _is_production else "/docs"
+_redoc_url = None if _is_production else "/redoc"
+
+# Initialisation du rate limiter
+if RATE_LIMITING_AVAILABLE:
+    limiter = Limiter(key_func=get_remote_address)
+
+# Dépendance d'authentification par clé API
+async def verify_api_key(x_api_key: str = Header(default="")) -> None:
+    """Vérifie la clé API pour les endpoints sensibles."""
+    if REQUIRE_API_KEY and API_KEY:
+        if not secrets.compare_digest(x_api_key, API_KEY):
+            raise HTTPException(
+                status_code=401,
+                detail="Clé API invalide ou manquante",
+                headers={"WWW-Authenticate": "ApiKey"},
+            )
+
 # Initialisation de l'application FastAPI
 app = FastAPI(
     title="Bastion Zero - Noyau IA",
     description="API de détection de cybermenaces collaborative",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc"
+    docs_url=_docs_url,
+    redoc_url=_redoc_url,
 )
 
-# Configuration CORS pour permettre les requêtes cross-origin
+# Enregistrer le gestionnaire d'erreurs de rate limiting
+if RATE_LIMITING_AVAILABLE:
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Configuration CORS sécurisée (pas de wildcard avec credentials)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # En production, spécifier les domaines autorisés
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key", "Authorization"],
 )
 
 # Configuration des templates
 templates = Jinja2Templates(directory="templates")
+
+# Middleware pour les en-têtes de sécurité HTTP
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    if _is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+    return response
 
 # Middleware pour collecter les métriques Prometheus
 @app.middleware("http")
@@ -196,8 +261,8 @@ class LocalAnalysis(BaseModel):
 
 class URLContext(BaseModel):
     timestamp: datetime
-    user_agent_hash: str
-    client_version: str
+    user_agent_hash: str = Field(..., max_length=255)
+    client_version: str = Field(..., max_length=50)
     local_analysis: Optional[LocalAnalysis] = None
 
 class URLCheckRequest(BaseModel):
@@ -205,23 +270,23 @@ class URLCheckRequest(BaseModel):
     context: URLContext
 
 class ThreatData(BaseModel):
-    type: str
+    type: str = Field(..., max_length=100)
     url: HttpUrl
-    content_hash: Optional[str] = None
-    screenshot_hash: Optional[str] = None
-    detection_method: str
-    confidence: float
+    content_hash: Optional[str] = Field(default=None, max_length=128)
+    screenshot_hash: Optional[str] = Field(default=None, max_length=128)
+    detection_method: str = Field(..., max_length=100)
+    confidence: float = Field(..., ge=0.0, le=1.0)
 
 class ThreatContext(BaseModel):
-    client_version: str
+    client_version: str = Field(..., max_length=50)
     detection_timestamp: datetime
-    user_action: str
+    user_action: str = Field(..., max_length=100)
     additional_evidence: Optional[Dict[str, Any]] = {}
 
 class Anonymization(BaseModel):
-    user_id_hash: str
-    session_token: str
-    geographic_region: str
+    user_id_hash: str = Field(..., max_length=255)
+    session_token: str = Field(..., max_length=255)
+    geographic_region: str = Field(..., max_length=50)
 
 class ThreatReportRequest(BaseModel):
     threat_data: ThreatData
@@ -229,9 +294,9 @@ class ThreatReportRequest(BaseModel):
     anonymization: Anonymization
 
 class ValidationRequest(BaseModel):
-    report_id: str
-    decision: str  # "confirm_threat" ou "reject_false_positive"
-    validator_notes: Optional[str] = None
+    report_id: str = Field(..., max_length=255)
+    decision: str = Field(..., max_length=100)  # "confirm_threat" ou "reject_false_positive"
+    validator_notes: Optional[str] = Field(default=None, max_length=2000)
 
 class ThreatResponse(BaseModel):
     reputation_score: float
@@ -622,11 +687,11 @@ async def check_url(request: URLCheckRequest):
         raise HTTPException(status_code=500, detail="Erreur interne du serveur")
 
 @app.post("/api/v1/report-threat")
-async def report_threat(request: ThreatReportRequest, db: Session = Depends(get_db)):
+async def report_threat(request: ThreatReportRequest, db: Session = Depends(get_db), _: None = Depends(verify_api_key)):
     """Enregistre un signalement de menace"""
     try:
-        # Générer un ID unique pour le rapport
-        report_id = hashlib.md5(f"{request.threat_data.url}{time.time()}".encode()).hexdigest()[:16]
+        # Générer un ID unique cryptographiquement sûr pour le rapport
+        report_id = uuid.uuid4().hex[:16]
         
         # Créer l'objet de base de données
         db_report = ThreatReportDB(
@@ -678,7 +743,7 @@ async def report_threat(request: ThreatReportRequest, db: Session = Depends(get_
                 }
             },
             "metadata": {
-                "request_id": f"req_{hashlib.md5(str(time.time()).encode()).hexdigest()[:16]}",
+                "request_id": f"req_{uuid.uuid4().hex[:16]}",
                 "processing_time_ms": 120
             }
         }
@@ -807,7 +872,7 @@ async def get_statistics(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail="Erreur interne du serveur")
 
 @app.get("/api/v1/validation/queue")
-async def get_validation_queue(limit: int = 50, db: Session = Depends(get_db)):
+async def get_validation_queue(limit: int = 50, db: Session = Depends(get_db), _: None = Depends(verify_api_key)):
     """Récupère les rapports en attente de validation."""
     try:
         if not DATABASE_AVAILABLE or db is None:
@@ -869,7 +934,7 @@ async def get_validation_queue(limit: int = 50, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail="Erreur interne du serveur")
 
 @app.post("/api/v1/validation/submit")
-async def submit_validation(validation: ValidationRequest, db: Session = Depends(get_db)):
+async def submit_validation(validation: ValidationRequest, db: Session = Depends(get_db), _: None = Depends(verify_api_key)):
     """Soumet une décision de validation pour un rapport."""
     try:
         if not DATABASE_AVAILABLE or db is None:
@@ -985,11 +1050,12 @@ async def process_threat_report(report_id: str):
 
 # Point d'entrée principal
 if __name__ == "__main__":
+    _reload = not _is_production  # Désactiver le rechargement automatique en production
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
         port=8000,
-        reload=True,
+        reload=_reload,
         log_level="info"
     )
 

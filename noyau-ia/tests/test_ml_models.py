@@ -572,3 +572,36 @@ class TestPhishingDetectorPhi3Init:
             detector = ml_models.PhishingDetectorPhi3()
             assert detector.is_ready is True
             assert detector.pipe is mock_pipe
+
+
+class TestPhishingDetectorPhi3NotAvailableInit:
+    """Test lignes 128-129: branche PHI3_AVAILABLE=False dans __init__."""
+
+    def test_init_when_phi3_not_available(self):
+        """Quand PHI3_AVAILABLE=False, __init__ doit logger l'erreur et retourner."""
+        mocks = get_mock_modules()
+
+        with patch.dict('sys.modules', mocks):
+            if 'ml_models' in sys.modules:
+                del sys.modules['ml_models']
+            import ml_models
+
+            # Forcer PHI3_AVAILABLE à False dans le module chargé
+            with patch.object(ml_models, 'PHI3_AVAILABLE', False):
+                detector = ml_models.PhishingDetectorPhi3()
+                # La ligne 129 (return) doit avoir été exécutée
+                assert detector.is_ready is False
+
+    def test_init_phi3_not_available_does_not_load_model(self):
+        """Quand PHI3_AVAILABLE=False, aucun tokenizer/model ne doit être chargé."""
+        mocks = get_mock_modules()
+
+        with patch.dict('sys.modules', mocks):
+            if 'ml_models' in sys.modules:
+                del sys.modules['ml_models']
+            import ml_models
+
+            with patch.object(ml_models, 'PHI3_AVAILABLE', False):
+                detector = ml_models.PhishingDetectorPhi3()
+                # L'attribut pipe ne doit pas exister (return anticipé)
+                assert not hasattr(detector, 'pipe')

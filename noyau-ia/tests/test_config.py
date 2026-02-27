@@ -243,3 +243,11 @@ class TestValidateConfig:
             with patch.object(config.settings, 'secret_key', 'valid-secret-key'):
                 with pytest.raises(ValueError, match="PORT"):
                     config.validate_config()
+
+    def test_returns_true_with_valid_config(self):
+        """validate_config doit retourner True quand la configuration est valide (ligne 286)."""
+        with patch.object(config.settings, 'secret_key', 'a-valid-long-secret-key-for-tests'):
+            with patch.object(config.settings, 'confidence_threshold', 0.7):
+                with patch.object(config.settings, 'port', 8000):
+                    result = config.validate_config()
+                    assert result is True

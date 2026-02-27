@@ -415,6 +415,25 @@ class TestPopulateTestData:
         finally:
             db_module.SessionLocal = original_session_local
 
+    def test_populate_covers_success_path(self):
+        """Couvrir le chemin de succès (ligne 198) avec un mock de session."""
+        import database as db_module
+        from unittest.mock import MagicMock
+
+        mock_db = MagicMock()
+        mock_db.query.return_value.count.return_value = 0  # DB vide
+        mock_db.add_all.return_value = None
+        mock_db.commit.return_value = None  # Commit réussi
+
+        original_session_local = db_module.SessionLocal
+        db_module.SessionLocal = MagicMock(return_value=mock_db)
+        try:
+            populate_test_data()
+            # Le commit doit avoir été appelé → ligne 198 couverte
+            mock_db.commit.assert_called_once()
+        finally:
+            db_module.SessionLocal = original_session_local
+
 
 class TestDatabaseErrorPaths:
     """Tests pour les chemins d'erreur de database.py"""

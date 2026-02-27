@@ -742,3 +742,315 @@ class TestAPIErrorPaths:
                 app.dependency_overrides[get_db] = previous
             elif get_db in app.dependency_overrides:
                 del app.dependency_overrides[get_db]
+
+
+class TestHealthEndpointException:
+    """Tests pour le chemin d'exception du endpoint /health."""
+
+    def test_health_check_exception_returns_500(self, app_client):
+        """health_check doit retourner 500 si une exception non gérée se produit."""
+        import main
+        with patch.object(main, 'test_connection', side_effect=Exception("DB crash")):
+            response = app_client.get("/health")
+            assert response.status_code == 500
+
+
+class TestMetricsEndpointEdgeCases:
+    """Tests pour les chemins d'erreur et Redis de /metrics."""
+
+    def test_metrics_exception_returns_500(self, app_client):
+        """get_metrics doit retourner 500 si generate_latest lève une exception."""
+        import main
+        with patch.object(main, 'prometheus_client') as mock_pc:
+            mock_pc.generate_latest.side_effect = Exception("Prometheus crash")
+            response = app_client.get("/metrics")
+            assert response.status_code == 500
+
+    def test_metrics_with_redis_available(self, app_client):
+        """get_metrics couvre le chemin Redis (lignes 547-552) quand REDIS_AVAILABLE=True."""
+        import main
+        mock_redis = MagicMock()
+        mock_redis.info.return_value = {'keyspace_hits': 100, 'keyspace_misses': 50}
+        with patch.object(main, 'REDIS_AVAILABLE', True):
+            with patch.object(main, 'redis_client', mock_redis):
+                response = app_client.get("/metrics")
+                assert response.status_code == 200
+
+    def test_metrics_redis_info_exception(self, app_client):
+        """get_metrics couvre le except interne Redis quand info() lève une exception."""
+        import main
+        mock_redis = MagicMock()
+        mock_redis.info.side_effect = Exception("Redis stats error")
+        with patch.object(main, 'REDIS_AVAILABLE', True):
+            with patch.object(main, 'redis_client', mock_redis):
+                response = app_client.get("/metrics")
+                assert response.status_code == 200
+
+
+class TestCheckURLRedisCache:
+    """Tests pour les chemins Redis dans /api/v1/check-url."""
+
+    def get_valid_request(self, url="https://example.com"):
+        return {
+            "url": url,
+            "context": {
+                "timestamp": datetime.now().isoformat(),
+                "user_agent_hash": "abc123hash",
+                "client_version": "1.0.0",
+                "local_analysis": {
+                    "riskScore": 0,
+                    "suspiciousElementsCount": 0,
+                    "hasFormFields": False,
+                    "hasExternalLinks": False,
+                    "hasSuspiciousScripts": False
+                }
+            }
+        }
+
+    def test_check_url_redis_cache_hit(self, app_client):
+        """check_url doit retourner le résultat en cache si disponible (lignes 574-577)."""
+        import main
+        import json
+        cached_data = {
+            "status": "success",
+            "data": {
+                "url": "https://example.com",
+                "threat_level": "SAFE",
+                "threat_types": [],
+                "confidence": 0.1,
+                "reputation_score": 0.9,
+                "recommended_action": "ALLOW",
+                "last_updated": datetime.now().isoformat(),
+                "sources": [],
+                "details": {}
+            },
+            "metadata": {"processing_time_ms": 5, "cache_hit": True}
+        }
+        mock_redis = MagicMock()
+        mock_redis.get.return_value = json.dumps(cached_data)
+        with patch.object(main, 'REDIS_AVAILABLE', True):
+            with patch.object(main, 'redis_client', mock_redis):
+                response = app_client.post(
+                    "/api/v1/check-url",
+                    json=self.get_valid_request()
+                )
+                assert response.status_code == 200
+                mock_redis.get.assert_called_once()
+
+    def test_check_url_redis_cache_set(self, app_client):
+        """check_url doit mettre en cache le résultat quand REDIS_AVAILABLE=True (ligne 616)."""
+        import main
+        mock_redis = MagicMock()
+        mock_redis.get.return_value = None  # Cache miss
+        mock_redis.setex.return_value = True
+        with patch.object(main, 'REDIS_AVAILABLE', True):
+            with patch.object(main, 'redis_client', mock_redis):
+                response = app_client.post(
+                    "/api/v1/check-url",
+                    json=self.get_valid_request()
+                )
+                assert response.status_code == 200
+                mock_redis.setex.assert_called_once()
+
+
+class TestValidationQueueException:
+    """Tests pour le chemin d'exception de /api/v1/validation/queue."""
+
+    def test_validation_queue_exception_returns_500(self, app_client):
+        """La file de validation doit retourner 500 si db.query lève une exception."""
+        from main import app, get_db
+
+        previous = app.dependency_overrides.get(get_db)
+        error_db = MagicMock()
+        error_db.query.side_effect = Exception("Queue DB error")
+
+        def override_error():
+            return error_db
+
+        app.dependency_overrides[get_db] = override_error
+        try:
+            response = app_client.get("/api/v1/validation/queue")
+            assert response.status_code == 500
+        finally:
+            if previous is not None:
+                app.dependency_overrides[get_db] = previous
+            elif get_db in app.dependency_overrides:
+                del app.dependency_overrides[get_db]
+
+
+class TestSubmitValidationException:
+    """Tests pour le chemin d'exception de /api/v1/validation/submit."""
+
+    def test_submit_validation_commit_exception_returns_500(self, app_client):
+        """submit_validation doit retourner 500 si db.commit() lève une exception non-HTTP."""
+        from main import app, get_db
+
+        previous = app.dependency_overrides.get(get_db)
+
+        error_db = MagicMock()
+        mock_chain = MagicMock()
+        mock_chain.filter.return_value = mock_chain
+        mock_report = MagicMock()
+        mock_report.id = "rpt_test123"
+        mock_report.status = "pending"
+        mock_report.evidence_data = {}
+        mock_chain.first.return_value = mock_report
+        error_db.query.return_value = mock_chain
+        error_db.commit.side_effect = Exception("Commit failed unexpectedly")
+
+        def override_commit_error():
+            return error_db
+
+        app.dependency_overrides[get_db] = override_commit_error
+        try:
+            response = app_client.post(
+                "/api/v1/validation/submit",
+                json={"report_id": "rpt_test123", "decision": "confirm_threat"}
+            )
+            assert response.status_code == 500
+        finally:
+            if previous is not None:
+                app.dependency_overrides[get_db] = previous
+            elif get_db in app.dependency_overrides:
+                del app.dependency_overrides[get_db]
+
+
+class TestValidationHtmlPage:
+    """Tests pour le endpoint GET /validation (page HTML)."""
+
+    def test_validation_page_no_db_returns_200(self, app_client):
+        """La page /validation sans DB doit retourner 200 avec des données mock."""
+        import main
+        from fastapi.responses import HTMLResponse
+
+        with patch.object(main, 'templates') as mock_templates:
+            mock_templates.TemplateResponse.return_value = HTMLResponse(
+                "<html><body>Validation Page</body></html>"
+            )
+            with patch.object(main, 'DATABASE_AVAILABLE', False):
+                response = app_client.get("/validation")
+                assert response.status_code == 200
+                mock_templates.TemplateResponse.assert_called_once()
+
+    def test_validation_page_with_db_returns_200(self, app_client):
+        """La page /validation avec DB doit retourner 200."""
+        import main
+        from fastapi.responses import HTMLResponse
+
+        with patch.object(main, 'templates') as mock_templates:
+            mock_templates.TemplateResponse.return_value = HTMLResponse(
+                "<html><body>Validation with DB</body></html>"
+            )
+            response = app_client.get("/validation")
+            assert response.status_code == 200
+
+    def test_validation_page_template_exception_returns_500(self, app_client):
+        """La page /validation doit retourner 500 si le rendu du template échoue."""
+        import main
+
+        with patch.object(main, 'templates') as mock_templates:
+            mock_templates.TemplateResponse.side_effect = Exception("Template render error")
+            response = app_client.get("/validation")
+            assert response.status_code == 500
+
+
+class TestProcessThreatReport:
+    """Tests pour la fonction asynchrone process_threat_report."""
+
+    def test_process_existing_report(self, app_client):
+        """process_threat_report doit mettre à jour le statut d'un rapport existant."""
+        import main
+        import asyncio
+        from unittest.mock import AsyncMock
+
+        main.threat_db.reports["proc_test_001"] = {
+            "status": "pending",
+            "url": "https://test.com"
+        }
+
+        with patch('asyncio.sleep', new_callable=AsyncMock):
+            asyncio.run(main.process_threat_report("proc_test_001"))
+
+        assert main.threat_db.reports["proc_test_001"]["status"] == "processed"
+        assert "processed_at" in main.threat_db.reports["proc_test_001"]
+
+    def test_process_nonexistent_report(self, app_client):
+        """process_threat_report ne doit pas lever d'exception pour un rapport inexistant."""
+        import main
+        import asyncio
+        from unittest.mock import AsyncMock
+
+        with patch('asyncio.sleep', new_callable=AsyncMock):
+            asyncio.run(main.process_threat_report("nonexistent_xyz_999"))
+
+    def test_process_report_exception_handled(self, app_client):
+        """process_threat_report doit gérer les exceptions internes silencieusement."""
+        import main
+        import asyncio
+
+        async def raise_on_sleep(*args):
+            raise Exception("Async crash")
+
+        with patch('asyncio.sleep', side_effect=raise_on_sleep):
+            asyncio.run(main.process_threat_report("error_test_001"))
+
+
+class TestApiKeyAuthentication:
+    """Tests pour la vérification de la clé API (lignes 124-125)."""
+
+    def test_valid_api_key_accepted(self, app_client):
+        """Une clé API valide doit être acceptée."""
+        import main
+        with patch.object(main, 'REQUIRE_API_KEY', True):
+            with patch.object(main, 'API_KEY', 'correct-test-key-abc123'):
+                response = app_client.get(
+                    "/api/v1/validation/queue",
+                    headers={"X-API-Key": "correct-test-key-abc123"}
+                )
+                assert response.status_code == 200
+
+    def test_wrong_api_key_returns_401(self, app_client):
+        """Une clé API incorrecte doit retourner 401 (lignes 124-125)."""
+        import main
+        with patch.object(main, 'REQUIRE_API_KEY', True):
+            with patch.object(main, 'API_KEY', 'correct-test-key-abc123'):
+                response = app_client.get(
+                    "/api/v1/validation/queue",
+                    headers={"X-API-Key": "wrong-key"}
+                )
+                assert response.status_code == 401
+
+    def test_missing_api_key_returns_401(self, app_client):
+        """Une requête sans clé API doit retourner 401."""
+        import main
+        with patch.object(main, 'REQUIRE_API_KEY', True):
+            with patch.object(main, 'API_KEY', 'correct-test-key-abc123'):
+                response = app_client.get("/api/v1/validation/queue")
+                assert response.status_code == 401
+
+
+class TestSecurityHeaders:
+    """Tests pour les en-têtes de sécurité HTTP."""
+
+    def test_standard_security_headers_present(self, app_client):
+        """Les en-têtes de sécurité standard doivent être présents."""
+        response = app_client.get("/")
+        assert response.headers.get("X-Content-Type-Options") == "nosniff"
+        assert response.headers.get("X-Frame-Options") == "DENY"
+        assert response.headers.get("X-XSS-Protection") == "1; mode=block"
+        assert "Referrer-Policy" in response.headers
+
+    def test_hsts_header_in_production(self, app_client):
+        """L'en-tête HSTS doit être présent en mode production (ligne 167)."""
+        import main
+        with patch.object(main, '_is_production', True):
+            response = app_client.get("/")
+            assert "Strict-Transport-Security" in response.headers
+            assert "max-age=31536000" in response.headers["Strict-Transport-Security"]
+
+    def test_no_hsts_in_development(self, app_client):
+        """L'en-tête HSTS ne doit pas être présent en développement."""
+        import main
+        with patch.object(main, '_is_production', False):
+            response = app_client.get("/")
+            assert "Strict-Transport-Security" not in response.headers
