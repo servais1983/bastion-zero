@@ -65,7 +65,7 @@ spec:
         spec:
           containers:
           - name: cleanup
-            image: busybox:latest
+            image: busybox:1.36.1
             command:
             - /bin/sh
             - -c
@@ -89,7 +89,7 @@ spec:
         spec:
           containers:
           - name: model-update
-            image: bastionzero-ia:latest
+            image: ghcr.io/servais1983/bastion-zero-api:1.0.0
             command:
             - python
             - /app/run_training_pipeline.py
@@ -119,4 +119,4 @@ spec:
   endpoints:
   - port: 8000
     path: /metrics
-    interval: 30s 
+    interval: 30s

@@ -228,8 +228,19 @@ class TestValidateConfig:
     """Tests pour validate_config"""
 
     def test_raises_on_default_secret_key(self):
-        with patch.object(config.settings, 'secret_key', 'your-secret-key-here'):
+        with patch.object(config.settings, 'environment', 'production'), \
+             patch.object(config.settings, 'database_url', 'postgresql://example/test'), \
+             patch.object(config.settings, 'secret_key', 'your-secret-key-here'):
             with pytest.raises(ValueError, match="SECRET_KEY"):
+                config.validate_config()
+
+    def test_raises_on_missing_admin_api_key_in_production(self):
+        with patch.object(config.settings, "environment", "production"), patch.object(
+            config.settings, "database_url", "postgresql://example/test"
+        ), patch.object(config.settings, "secret_key", "s" * 32), patch.object(
+            config.settings, "admin_api_key", ""
+        ):
+            with pytest.raises(ValueError, match="ADMIN_API_KEY"):
                 config.validate_config()
 
     def test_raises_on_invalid_confidence_threshold(self):

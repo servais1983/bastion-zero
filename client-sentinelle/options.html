@@ -1,1 +1,32 @@
- 
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parametres Bastion Zero</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #e5e7eb; background: #0f172a; }
+    main { max-width: 680px; margin: 48px auto; padding: 32px; background: #111827; border-radius: 16px; }
+    h1 { margin-top: 0; }
+    label { display: block; margin: 18px 0; }
+    input[type="url"] { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px; }
+    button { padding: 10px 18px; border: 0; border-radius: 8px; color: white; background: #2563eb; cursor: pointer; }
+    #status { min-height: 24px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Parametres Bastion Zero</h1>
+    <label>URL de l API
+      <input id="apiBaseUrl" type="url" required>
+    </label>
+    <label><input id="protectionToggle" type="checkbox"> Protection active</label>
+    <label><input id="autoBlockToggle" type="checkbox"> Blocage automatique</label>
+    <label><input id="notificationsToggle" type="checkbox"> Notifications</label>
+    <button id="save" type="button">Enregistrer</button>
+    <p id="status" role="status"></p>
+  </main>
+  <script src="config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

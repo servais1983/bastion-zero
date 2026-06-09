@@ -1,5 +1,5 @@
 # Fichiers de développement Python
-__pycache__/
+__pycache__
 *.py[cod]
 *$py.class
 *.so
@@ -38,8 +38,11 @@ venv.bak/
 .DS_Store
 Thumbs.db
 
-# Logs
+# Logs et données locales
 *.log
+logs/
+models/
+data/
 
 # Tests
 tests/
@@ -64,6 +67,7 @@ docker-compose.yml
 *.db
 *.sqlite
 
-# Cache
+# Configuration et caches
+.env
 .cache/
-.pytest_cache/ 
+.pytest_cache/
