@@ -80,7 +80,8 @@ Les secrets sont définis dans `deployment.yml`. Pour la production, utilisez :
 kubectl create secret generic bastionzero-secrets \
   --from-literal=DATABASE_URL="postgresql://user:pass@host/db" \
   --from-literal=REDIS_URL="redis://host:6379" \
-  --from-literal=API_SECRET_KEY="your-secret-key" \
+  --from-literal=SECRET_KEY="your-secret-key" \
+  --from-literal=ADMIN_API_KEY="your-admin-api-key" \
   -n bastionzero
 ```
 
@@ -302,4 +303,4 @@ kubectl apply -f k8s/
 
 ---
 
-**Bastion Zero** est maintenant prêt pour la production mondiale ! 🚀 
+**Bastion Zero** est maintenant prêt pour la production mondiale ! 🚀

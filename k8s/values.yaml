@@ -11,8 +11,8 @@ api:
   replicaCount: 3
   image:
     repository: bastionzero-ia
-    tag: latest
-    pullPolicy: Always
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
   
   resources:
     requests:
@@ -68,7 +68,7 @@ database:
   
   auth:
     username: bastionzero
-    password: bastionzero_secure_password_2024
+    password: ""
     database: bastionzero
 
 # Configuration du cache Redis
@@ -139,4 +139,4 @@ logging:
 metrics:
   enabled: true
   port: 8000
-  path: /metrics 
+  path: /metrics

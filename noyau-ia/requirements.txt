@@ -37,7 +37,7 @@ passlib[bcrypt]==1.7.4
 # Base de données
 sqlalchemy==2.0.23
 alembic==1.13.1
-psycopg2-binary==2.9.9
+psycopg2-binary==2.9.12
 redis==5.0.1
 
 # Monitoring et logging

@@ -1,9 +1,10 @@
 // Bastion Zero - Background Service Worker
 // Gestion de la protection en arrière-plan et interception des requêtes
+import './config.js';
 
 class BastionZeroBackground {
   constructor() {
-    this.apiBaseUrl = 'http://localhost:8000/api/v1';
+    this.apiBaseUrl = BastionConfig.DEFAULT_API_BASE_URL;
     this.isEnabled = true;
     this.threatCache = new Map();
     this.pendingChecks = new Map();
@@ -21,10 +22,12 @@ class BastionZeroBackground {
         protectionLevel: 'standard',
         autoBlock: true,
         shareData: true,
-        notificationsEnabled: true
+        notificationsEnabled: true,
+        apiBaseUrl: BastionConfig.DEFAULT_API_BASE_URL
       });
       
       this.isEnabled = settings.isEnabled;
+      this.apiBaseUrl = BastionConfig.normalizeApiBaseUrl(settings.apiBaseUrl);
       
       // Initialiser le cache des menaces depuis le stockage local
       const cachedThreats = await chrome.storage.local.get('threatCache');

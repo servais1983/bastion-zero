@@ -4,9 +4,9 @@
   "description": "Extension Chrome pour Bastion Zero - Client Sentinelle",
   "main": "background.js",
   "scripts": {
-    "test": "echo \"Tests not implemented yet\" && exit 0",
-    "build": "echo \"Build not implemented yet\" && exit 0",
-    "lint": "echo \"Linting not implemented yet\" && exit 0"
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/validate-extension.mjs",
+    "lint": "node scripts/lint.mjs"
   },
   "keywords": [
     "chrome-extension",
@@ -18,4 +18,4 @@
   "license": "MIT",
   "devDependencies": {},
   "dependencies": {}
-} 
+}

@@ -62,6 +62,9 @@ def app_client():
     mock_threat_report.geographic_region = "EU"
     mock_db_module.ThreatReportDB = MagicMock(return_value=mock_threat_report)
     mock_db_module.ThreatDetectionDB = MagicMock(return_value=mock_threat_report)
+    mock_db_module.ThreatReportDB.reported_at.__ge__.return_value = MagicMock()
+    mock_db_module.ThreatReportDB.reported_at.__lt__.return_value = MagicMock()
+    mock_db_module.ThreatDetectionDB.detected_at.__ge__.return_value = MagicMock()
 
     with patch.dict('sys.modules', {
         'redis': mock_redis,
@@ -142,20 +145,20 @@ class TestHealthEndpoint:
         data = response.json()
         assert "timestamp" in data
 
-    def test_health_returns_database_status(self, app_client):
-        response = app_client.get("/health")
+    def test_readiness_returns_database_status(self, app_client):
+        response = app_client.get("/ready")
         data = response.json()
         assert "database" in data
 
-    def test_health_returns_redis_status(self, app_client):
-        response = app_client.get("/health")
+    def test_readiness_returns_redis_status(self, app_client):
+        response = app_client.get("/ready")
         data = response.json()
         assert "redis" in data
 
-    def test_health_returns_ai_models_status(self, app_client):
+    def test_health_returns_version(self, app_client):
         response = app_client.get("/health")
         data = response.json()
-        assert "ai_models" in data
+        assert "version" in data
 
 
 class TestCheckURLEndpoint:
@@ -425,6 +428,17 @@ class TestValidationQueueEndpoint:
         response = app_client.get("/api/v1/validation/queue?limit=5")
         assert response.status_code == 200
 
+    def test_queue_requires_admin_key_when_configured(self, app_client):
+        from main import settings
+
+        with patch.object(settings, "admin_api_key", "a" * 32):
+            assert app_client.get("/api/v1/validation/queue").status_code == 401
+            response = app_client.get(
+                "/api/v1/validation/queue",
+                headers={"X-Admin-Key": "a" * 32},
+            )
+            assert response.status_code == 200
+
 
 class TestSubmitValidationEndpoint:
     """Tests pour l'endpoint POST /api/v1/validation/submit"""
@@ -531,8 +545,7 @@ class TestValidationWithNullDb:
             return None
 
         app.dependency_overrides[get_db] = override_get_db_none
-        with patch('main.DATABASE_AVAILABLE', False):
-            yield app_client
+        yield app_client
         # Restaurer l'override précédent
         if previous_override is not None:
             app.dependency_overrides[get_db] = previous_override
@@ -540,22 +553,17 @@ class TestValidationWithNullDb:
             del app.dependency_overrides[get_db]
 
     def test_validation_queue_null_db(self, null_db_client):
-        """Validation queue avec db=None doit retourner des données mock."""
+        """Validation queue avec db=None doit signaler l'indisponibilité."""
         response = null_db_client.get("/api/v1/validation/queue")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["status"] == "success"
-        assert "reports" in data["data"]
+        assert response.status_code == 503
 
     def test_submit_validation_null_db_confirm(self, null_db_client):
-        """Submit validation avec db=None doit simuler la validation."""
+        """Submit validation avec db=None doit signaler l'indisponibilité."""
         response = null_db_client.post(
             "/api/v1/validation/submit",
             json={"report_id": "rpt_dev_123", "decision": "confirm_threat"}
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["data"]["new_status"] == "confirmed"
+        assert response.status_code == 503
 
     def test_submit_validation_null_db_reject(self, null_db_client):
         """Submit validation avec db=None pour rejet."""
@@ -563,9 +571,7 @@ class TestValidationWithNullDb:
             "/api/v1/validation/submit",
             json={"report_id": "rpt_dev_456", "decision": "reject_false_positive"}
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["data"]["new_status"] == "rejected"
+        assert response.status_code == 503
 
 
 class TestSubmitValidationEdgeCases:

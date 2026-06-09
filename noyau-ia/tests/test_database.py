@@ -411,7 +411,8 @@ class TestPopulateTestData:
         original_session_local = db_module.SessionLocal
         db_module.SessionLocal = fresh_session_local
         try:
-            populate_test_data()  # DB vide → tente insertion → error path (id manquant)
+            populate_test_data()
+            assert fresh_session_local().query(ThreatReportDB).count() == 5
         finally:
             db_module.SessionLocal = original_session_local
 

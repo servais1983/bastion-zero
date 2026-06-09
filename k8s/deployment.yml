@@ -40,7 +40,10 @@ spec:
         - name: POSTGRES_USER
           value: "bastionzero"
         - name: POSTGRES_PASSWORD
-          value: "bastionzero_secure_password_2024"
+          valueFrom:
+            secretKeyRef:
+              name: bastionzero-secrets
+              key: POSTGRES_PASSWORD
         - name: POSTGRES_DB
           value: "bastionzero"
         ports:
@@ -61,6 +64,7 @@ spec:
           claimName: postgres-pvc
 
 # --- PVC pour PostgreSQL ---
+---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -73,6 +77,7 @@ spec:
       storage: 10Gi
 
 # --- Service du cache Redis ---
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -118,6 +123,7 @@ spec:
             cpu: "200m"
 
 # --- ConfigMap pour la configuration de l'API ---
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -128,19 +134,8 @@ data:
   MAX_CONCURRENT_REQUESTS: "100"
   THREAT_FEED_UPDATE_INTERVAL: "3600"
 
-# --- Secret pour les variables sensibles ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: bastionzero-secrets
-type: Opaque
-data:
-  # Base64 encoded values - à remplacer par de vraies valeurs en production
-  DATABASE_URL: "cG9zdGdyZXNxbDovL2Jhc3Rpb256ZXJvOmJhc3Rpb256ZXJvX3NlY3VyZV9wYXNzd29yZF8yMDI0QGJhc3Rpb256ZXJvLWRiL2Jhc3Rpb256ZXJv"
-  REDIS_URL: "cmVkaXM6Ly9iYXN0aW9uemVyby1jYWNoZTo2Mzc5"
-  API_SECRET_KEY: "YmFzdGlvbnplcm9fc2VjcmV0X2tleV8yMDI0X3Byb2R1Y3Rpb24="
-
 # --- Service de l'API Noyau IA ---
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -174,7 +169,7 @@ spec:
     spec:
       containers:
       - name: api
-        image: bastionzero-ia:latest
+        image: ghcr.io/servais1983/bastion-zero-api:1.0.0
         ports:
         - containerPort: 8000
         env:
@@ -188,11 +183,22 @@ spec:
             secretKeyRef:
               name: bastionzero-secrets
               key: REDIS_URL
-        - name: API_SECRET_KEY
+        - name: SECRET_KEY
           valueFrom:
             secretKeyRef:
               name: bastionzero-secrets
-              key: API_SECRET_KEY
+              key: SECRET_KEY
+        - name: ADMIN_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: bastionzero-secrets
+              key: ADMIN_API_KEY
+        - name: ENVIRONMENT
+          value: "production"
+        - name: REQUIRE_REDIS
+          value: "true"
+        - name: CORS_ORIGINS
+          value: "https://bastionzero.org"
         - name: LOG_LEVEL
           valueFrom:
             configMapKeyRef:
@@ -228,12 +234,13 @@ spec:
           periodSeconds: 10
         readinessProbe:
           httpGet:
-            path: /health
+            path: /ready
             port: 8000
           initialDelaySeconds: 5
           periodSeconds: 5
 
 # --- Horizontal Pod Autoscaler pour l'API ---
+---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -260,6 +267,7 @@ spec:
         averageUtilization: 80
 
 # --- Ingress pour l'exposition externe ---
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -283,4 +291,4 @@ spec:
           service:
             name: bastionzero-api
             port:
-              number: 80 
+              number: 80

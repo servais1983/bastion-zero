@@ -101,7 +101,8 @@ class BastionZeroPopup {
                 isEnabled: true,
                 autoBlock: true,
                 notificationsEnabled: true,
-                protectionLevel: 'standard'
+                protectionLevel: 'standard',
+                apiBaseUrl: BastionConfig.DEFAULT_API_BASE_URL
             });
             
             // Mettre à jour les contrôles
@@ -258,7 +259,8 @@ class BastionZeroPopup {
     async loadCommunityStats() {
         try {
             // ✨ NOUVELLE LOGIQUE : Appel à l'API réelle ✨
-            const response = await fetch('http://localhost:8000/api/v1/stats');
+            const apiBaseUrl = BastionConfig.normalizeApiBaseUrl(this.settings.apiBaseUrl);
+            const response = await fetch(`${apiBaseUrl}/stats`);
             if (!response.ok) throw new Error('Réponse du serveur non OK');
 
             const result = await response.json();
